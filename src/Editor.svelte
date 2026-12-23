@@ -1,0 +1,67 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import type { Files } from "./files.svelte";
+
+  let { files }: { files: Files } = $props();
+  const active = $derived(files.active);
+
+  // Untracked: the editor stays when the active file changes.
+  const editor = (host: HTMLElement) => untrack(() => files.attach(host));
+</script>
+
+<section aria-label="Editor">
+  <div class="tabs">
+    {#each files.list as file (file)}
+      <div class={["tab", { active: file === active }]}>
+        <button
+          class={["name", { preview: file.preview }]} title={file.path} aria-pressed={file === active}
+          onclick={() => { files.show(file); files.focus(); }} ondblclick={() => (file.preview = false)}
+          onauxclick={(e) => { if (e.button === 1) void files.close(file); }}
+        >{file.name}</button>
+        <button class="close" aria-label="Close {file.name}{file.dirty ? ' (unsaved)' : ''}" onclick={() => files.close(file)}>
+          {#if file.dirty}<span class="unsaved">●</span>{/if}<span class="cross">×</span>
+        </button>
+      </div>
+    {/each}
+  </div>
+
+  {#if active?.conflict === "changed"}
+    <div class="notice" role="alert">
+      <span>This file changed on disk while you had unsaved edits.</span>
+      <button onclick={() => files.reload(active)}>Load the new version</button>
+      <button onclick={() => files.keepMine(active)}>Keep my edits</button>
+    </div>
+  {:else if active?.conflict === "deleted"}
+    <div class="notice" role="alert">
+      <span>This file was deleted on disk.</span>
+      {#if !active.notice}<button onclick={() => files.save(active)}>Save it again</button>{/if}
+    </div>
+  {:else if active?.error}
+    <div class="notice" role="alert"><span>{active.error}</span></div>
+  {/if}
+
+  <div class={["editor", { hidden: !!active?.notice }]} {@attach editor}></div>
+  {#if active?.notice}<p>{active.notice}</p>{/if}
+</section>
+
+<style>
+  section { height: 100%; display: flex; flex-direction: column; min-width: 0; }
+  .tabs { display: flex; overflow-x: auto; flex: none; background: var(--bar); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .tab { display: flex; flex: none; border-right: 1px solid var(--line); color: var(--muted); }
+  .tab.active { background: var(--bg); color: var(--text); }
+  .tab button { border: 0; background: none; border-radius: 0; color: inherit; }
+  .name { padding: 6px 4px 6px 12px; }
+  .preview { font-style: italic; }
+  .close { display: grid; place-items: center; width: 24px; padding: 0; }
+  .close > span { grid-area: 1 / 1; }
+  .close:hover { color: var(--text); }
+  .unsaved { font-size: 10px; color: var(--accent); }
+  .unsaved + .cross { opacity: 0; }
+  .tab:hover .unsaved, .close:focus-visible .unsaved { opacity: 0; }
+  .tab:hover .cross, .close:focus-visible .cross { opacity: 1; }
+  .notice { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--warn); border-bottom: 1px solid var(--line); }
+  .notice span { flex: 1; overflow-wrap: anywhere; }
+  .editor { flex: 1; min-height: 0; }
+  .hidden { display: none; }
+  p { padding: 0 16px; color: var(--muted); overflow-wrap: anywhere; }
+</style>

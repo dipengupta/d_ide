@@ -1,0 +1,109 @@
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use dide_core::files::{self, Entry, FileContent, SaveResult};
+use dide_core::git::{self, Status};
+use dide_core::projects::{Recent, Recents};
+use dide_core::watch::{Changes, ProjectWatcher};
+use tauri::ipc::Channel;
+use tauri::State;
+
+pub struct Projects {
+    recents: Mutex<Recents>,
+    watcher: Mutex<Option<ProjectWatcher>>,
+}
+
+impl Projects {
+    pub fn new(config_dir: PathBuf) -> Self {
+        Projects {
+            recents: Mutex::new(Recents::new(config_dir.join("projects.json"))),
+            watcher: Mutex::default(),
+        }
+    }
+}
+
+type Answer<T> = Result<T, String>;
+
+fn text(error: anyhow::Error) -> String {
+    format!("{error:#}")
+}
+
+#[derive(serde::Serialize)]
+pub struct Opened {
+    root: String,
+    name: String,
+    /// Set when the project opened but cannot update by itself.
+    warning: Option<String>,
+}
+
+// All of these touch the disk, so none may run on the window's own thread.
+
+#[tauri::command(async)]
+pub fn recent_projects(projects: State<Projects>) -> Vec<Recent> {
+    projects.recents.lock().unwrap().list()
+}
+
+#[tauri::command(async)]
+pub fn forget_project(projects: State<Projects>, path: String) -> Answer<()> {
+    projects.recents.lock().unwrap().remove(&path).map_err(text)
+}
+
+#[tauri::command(async)]
+pub fn open_project(
+    projects: State<Projects>,
+    path: String,
+    changes: Channel<Changes>,
+) -> Answer<Opened> {
+    let root = std::fs::canonicalize(&path).map_err(|e| format!("Could not open {path}: {e}"))?;
+    if !root.is_dir() {
+        return Err(format!("{path} is not a folder"));
+    }
+    let name = root
+        .file_name()
+        .map_or("/".into(), |n| n.to_string_lossy().into_owned());
+    let shown = root.to_string_lossy().into_owned();
+
+    let watcher = ProjectWatcher::start(root, move |c| drop(changes.send(c)));
+    let mut warning = watcher
+        .as_ref()
+        .err()
+        .map(|e| format!("Live updates are off: {e:#}"));
+    *projects.watcher.lock().unwrap() = watcher.ok();
+    if let Err(e) = projects.recents.lock().unwrap().add(&shown) {
+        warning.get_or_insert(format!("Could not remember this project: {e:#}"));
+    }
+    Ok(Opened {
+        root: shown,
+        name,
+        warning,
+    })
+}
+
+#[tauri::command(async)]
+pub fn list_dir(projects: State<Projects>, root: String, dir: String) -> Answer<Vec<Entry>> {
+    if let Some(watcher) = &*projects.watcher.lock().unwrap() {
+        watcher.watch_dir(&dir);
+    }
+    files::list_dir(Path::new(&root), &dir).map_err(text)
+}
+
+#[tauri::command(async)]
+pub fn git_status(root: String) -> Answer<Option<Status>> {
+    git::status(Path::new(&root)).map_err(text)
+}
+
+#[tauri::command(async)]
+pub fn read_file(root: String, path: String) -> Answer<FileContent> {
+    files::read_file(Path::new(&root), &path).map_err(text)
+}
+
+#[tauri::command(async)]
+pub fn write_file(
+    root: String,
+    path: String,
+    text: String,
+    crlf: bool,
+    expected: Option<String>,
+) -> Answer<SaveResult> {
+    files::write_file(Path::new(&root), &path, &text, crlf, expected.as_deref()).map_err(self::text)
+}

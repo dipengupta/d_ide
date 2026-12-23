@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod project;
 mod terminal;
 
 use tauri::{Manager, RunEvent};
@@ -7,21 +8,20 @@ use tauri::{Manager, RunEvent};
 /// What the window needs to know at startup.
 #[derive(serde::Serialize)]
 struct Startup {
-    cwd: String,
+    /// The folder given on the command line.
+    project: Option<String>,
     /// Set by `D_IDE_BENCH=1`: run the terminal measurements, print, and quit.
     bench: bool,
 }
 
 #[tauri::command]
 fn startup() -> Startup {
-    let cwd = std::env::args()
+    let project = std::env::args()
         .nth(1)
         .and_then(|p| std::fs::canonicalize(p).ok())
-        .filter(|p| p.is_dir())
-        .or_else(std::env::home_dir)
-        .unwrap_or_else(|| "/".into());
+        .filter(|p| p.is_dir());
     Startup {
-        cwd: cwd.to_string_lossy().into_owned(),
+        project: project.map(|p| p.to_string_lossy().into_owned()),
         bench: std::env::var_os("D_IDE_BENCH").is_some(),
     }
 }
@@ -35,11 +35,24 @@ fn bench_done(app: tauri::AppHandle, report: String) {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let config = app.path().app_config_dir()?;
+            app.manage(project::Projects::new(config));
+            Ok(())
+        })
         .manage(terminal::Terminals::default())
         .invoke_handler(tauri::generate_handler![
             startup,
             bench_done,
+            project::recent_projects,
+            project::forget_project,
+            project::open_project,
+            project::list_dir,
+            project::git_status,
+            project::read_file,
+            project::write_file,
             terminal::term_open,
             terminal::term_write,
             terminal::term_ack,

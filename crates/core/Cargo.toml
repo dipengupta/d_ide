@@ -6,4 +6,11 @@ description = "d_ide logic that does not depend on the window toolkit"
 
 [dependencies]
 anyhow = "1"
+ignore = "0.4.35"
+notify = "9.0.1"
 portable-pty = "0.9"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+tempfile = "3.27.0"
