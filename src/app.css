@@ -1,0 +1,13 @@
+:root {
+  color-scheme: dark;
+  --bg: #16181d;
+  --bar: #1e2128;
+  --line: #2c313b;
+  --text: #d5d9e0;
+  --muted: #99a1ae;
+  --accent: #8ab4ff;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); overflow: hidden; }

@@ -1,0 +1,9 @@
+[package]
+name = "dide-core"
+version = "0.1.0"
+edition = "2021"
+description = "d_ide logic that does not depend on the window toolkit"
+
+[dependencies]
+anyhow = "1"
+portable-pty = "0.9"
