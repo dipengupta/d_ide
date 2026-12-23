@@ -1,0 +1,43 @@
+# d_ide
+
+A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, CodeMirror 6 and xterm.js. "d_ide" is a working title. The owner writes prompts for Claude Code and Codex all day and wants a fast window around that, not a full IDE.
+
+**Read `docs/PLAN.md` first.** It has the roadmap, what is done, what is next and the decisions already made. Update it when a step is finished.
+
+## Working agreements
+
+- Work through the plan one step at a time. After each step, show the result and wait for a go-ahead before the next.
+- Commit after each step. Push only when asked.
+- Light editing only: no autocomplete, language servers, debugging or refactoring. Extras wait until after step 6.
+- This repository is public. Keep private project names, personal paths and work email addresses out of it. Check `git config user.email` before the first commit on a new machine; use the GitHub noreply address already in the history.
+- One codebase and one `main` branch for both systems. Put differences behind `cfg!(target_os = "macos")` in Rust or `isMac` in TypeScript, never in a separate branch.
+
+## Commands
+
+    npm run app                          # run in development
+    npm run tauri build -- --no-bundle   # optimised build: target/release/d_ide
+    cargo test                           # backend tests
+    npm test                             # interface logic tests (Node 22.18+)
+    npm run check                        # type checks; keep at 0 warnings
+    cargo clippy --workspace --all-targets && cargo fmt --all --check
+
+`target/release/d_ide <folder>` opens a project; with no folder it shows the picker. `D_IDE_BENCH=1` prints terminal measurements and quits; the window must stay visible.
+
+## Layout
+
+- `crates/core`: everything that does not need a window, with its tests. `pty.rs` terminals, `git.rs` status, `files.rs` listing/reading/saving, `watch.rs` file watching, `projects.rs` recent projects.
+- `src-tauri`: thin commands over the core crate. New permissions go in `capabilities/default.json`.
+- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `terminal.ts` xterm.js sessions, `dialog.svelte.ts` in-app questions, `git.ts` and `text.ts` plain logic with tests, `bench.ts` measurements.
+
+## Things that are easy to break
+
+- **Terminal output** is limited to a few undrawn batches (`MAX_UNDRAWN`). Sending to the webview returns at once, so without the limit every few bytes becomes a message and heavy output freezes the window. The interface must acknowledge every batch.
+- **Terminal commands stay synchronous** in `src-tauri/src/terminal.rs`: that keeps keystrokes in order.
+- **Saving** passes the version the edit started from. If the disk differs, nothing is written and the user is asked. Never bypass this: agents edit the same files.
+- **Git** runs with `--no-optional-locks`, so it cannot disturb an agent's own git commands or trigger the file watcher.
+- **Shells** start as login + interactive so that PATH and aliases load. Aliases also apply to scripted commands: a `cp` or `rm` aliased to `-i` will wait for an answer.
+- **WebGL** is the default for drawing terminals, with DOM as the fallback. In a full-screen repaint on Linux it managed 44 fps against 4 for DOM.
+
+## Checking the interface
+
+There is no end-to-end suite in the repository. Steps 1 and 2 were checked by temporarily importing a driver script from `src/main.ts` that clicked through the real app on a throwaway repository, then removing it. On Linux it ran in a private display: `dbus-run-session kwin_wayland --virtual --no-lockscreen --exit-with-session <script>`. A locked or hidden window does not draw, which makes terminal tests stall. Point `XDG_CONFIG_HOME` elsewhere on Linux to keep test projects out of the recent list.
