@@ -161,8 +161,9 @@ mod tests {
     use super::*;
     use std::fs;
 
-    fn run(dir: &Path, args: &[&str]) {
-        let out = Command::new("git")
+    /// Brings its own identity, so the tests pass on a machine without one.
+    fn attempt(dir: &Path, args: &[&str]) -> Output {
+        Command::new("git")
             .arg("-C")
             .arg(dir)
             .args([
@@ -175,7 +176,11 @@ mod tests {
             ])
             .args(args)
             .output()
-            .unwrap();
+            .unwrap()
+    }
+
+    fn run(dir: &Path, args: &[&str]) {
+        let out = attempt(dir, args);
         assert!(
             out.status.success(),
             "{args:?}: {}",
@@ -253,7 +258,7 @@ mod tests {
         run(p, &["checkout", "-q", "main"]);
         fs::write(p.join("edited"), "ours").unwrap();
         run(p, &["commit", "-qam", "ours"]);
-        let _ = git(p, &["merge", "other"]);
+        assert!(!attempt(p, &["merge", "other"]).status.success());
         assert_eq!(
             find(&status(p).unwrap().unwrap(), "edited"),
             Some((Kind::Conflicted, false))

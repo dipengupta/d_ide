@@ -247,7 +247,8 @@ mod tests {
         fs::write(w.dir.path().join("src/deep/a.txt"), "x").unwrap();
         w.wait_for(|c| c.dirs.contains("src/deep") && c.files.contains("src/deep/a.txt"));
         fs::write(w.dir.path().join("src/deep/a.txt"), "y").unwrap();
-        w.wait_for(|c| c.files.contains("src/deep/a.txt") && c.dirs.is_empty());
+        // macOS reports recent changes to a file together, creation included.
+        w.wait_for(|c| c.files.contains("src/deep/a.txt") && (WATCHES_TREES || c.dirs.is_empty()));
     }
 
     #[test]
@@ -261,6 +262,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_os = "macos"))] // there the whole tree is watched
     fn ignored_folders_are_quiet_until_opened() {
         let w = start();
         fs::write(w.dir.path().join("out/a"), "x").unwrap();
