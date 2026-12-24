@@ -159,7 +159,7 @@ test("one line for all containers of a service", () => {
   assert.equal(of(["running", "Up 2 hours (healthy)"], ["running", "Up 1 hour (unhealthy)"]), "bad: Unhealthy");
   assert.equal(of(["running", "Up 1 second (health: starting)"]), "busy: Starting");
   assert.equal(of(["running", "Up 1 hour"], ["exited", "Exited (1) 1 hour ago"]), "busy: 1 of 2 running");
-  assert.equal(of(["exited", "Exited (0) 1 hour ago"]), "off: Finished");
-  assert.equal(of(["exited", "Exited (143) 1 hour ago"]), "off: Stopped");
+  assert.equal(of(["exited", "Exited (0) 1 hour ago"]), "off: Exited");
+  assert.equal(of(["exited", "Exited (143) 1 hour ago"]), "off: Exited");
   assert.equal(of(["exited", "Exited (1) 1 hour ago"]), "bad: Failed (exit code 1)");
 });

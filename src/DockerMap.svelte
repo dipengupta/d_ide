@@ -31,6 +31,7 @@
     const both = p.published === p.target ? p.target : `${p.published ?? "any"}→${p.target}`;
     return `${p.address ? `${p.address}:` : ""}${both}${p.protocol === "tcp" ? "" : `/${p.protocol}`}`;
   };
+  const from = (folder: string | null) => `built from ${folder === "." ? "the project folder" : folder}`;
   const ports = (all: Port[]) => all.slice(0, 2).map(short).join(", ") + (all.length > 2 ? ` +${all.length - 2}` : "");
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== "Escape" || e.defaultPrevented || dialog.open || document.activeElement?.closest(".pad")) return;
@@ -90,9 +91,10 @@
               onclick={() => pick(node.id)} onpointerenter={() => (pointed = node.id)} onpointerleave={() => (pointed = null)}
             >
               {#if service}
-                <span class="head"><b>{service.name}</b>{#if now}<span class={["now", now.tone]}>{now.label}</span>{/if}</span>
-                <span class="about">{service.about ?? (service.build ? `Built from ${service.build}` : "")}</span>
-                <span class="image">{service.image ?? `built from ${service.build}`}</span>
+                <b title={service.name}>{service.name}</b>
+                {#if now}<span class={["now", now.tone]}>{now.label}</span>{/if}
+                <span class="about">{service.about ?? ""}</span>
+                <span class="image">{service.image ?? from(service.build)}</span>
                 <span class="ports">{service.ports.length ? ports(service.ports) : service.profiles.length ? `only with profile ${service.profiles.join(", ")}` : ""}</span>
               {:else}
                 <span class="shared">{node.kind} <b>{node.name}</b></span>
@@ -113,7 +115,7 @@
             {#each own(chosen.name) as c (c.name)}<dd>{c.name}<br /><small>{c.status}</small></dd>{:else}<dd>Not started</dd>{/each}
           {/if}
           {#if chosen.image}<dt>Image</dt><dd>{chosen.image}</dd>{/if}
-          {#if chosen.build}<dt>Built from</dt><dd>{chosen.build}</dd>{/if}
+          {#if chosen.build}<dt>Built from</dt><dd>{chosen.build === "." ? "the project folder" : chosen.build}</dd>{/if}
           {#if chosen.ports.length}<dt>Ports, this computer → container</dt>{#each chosen.ports as p}<dd>{short(p)}</dd>{/each}{/if}
           {#if chosen.needs.length}<dt>Needs</dt>{#each chosen.needs as n}<dd>{n.service}{n.until ? ` (waits until ${n.until})` : ""}</dd>{/each}{/if}
           {#if chosen.networkMode || chosen.networks.length}<dt>Networks</dt><dd>{chosen.networkMode ?? chosen.networks.join(", ")}</dd>{/if}
@@ -160,9 +162,8 @@
   .node.network { border-color: var(--code-type); }
   .shared, .image, .ports { color: var(--muted); }
   .shared b { color: var(--text); font-weight: 500; }
-  .head { display: flex; gap: 8px; }
-  .head b { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-  .now { flex: none; font-size: 12px; }
+  .node > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .now { font-size: 12px; }
   .now::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; }
   .good { color: var(--git-new); }
   .busy { color: var(--code-number); }

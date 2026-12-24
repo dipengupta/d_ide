@@ -35,7 +35,7 @@ export interface Graph {
   height: number;
 }
 
-const SERVICE = { width: 200, height: 92 };
+const SERVICE = { width: 200, height: 108 };
 const SHARED = { width: 140, height: 30 };
 const GAP = { x: 64, y: 22 };
 const EDGE = 24;

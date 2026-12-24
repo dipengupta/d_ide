@@ -28,6 +28,6 @@ export function summary(containers: Container[]): Summary {
   const codes = containers.map((c) => Number(/^Exited \((\d+)\)/.exec(c.status)?.[1] ?? 0));
   const code = codes.find((c) => c !== 0) ?? 0;
   // 137 and 143 are what `docker stop` usually leaves behind.
-  if (code === 0 || code === 143 || code === 137) return { tone: "off", label: code === 0 ? "Finished" : "Stopped" };
+  if (code === 0 || code === 143 || code === 137) return { tone: "off", label: "Exited" };
   return { tone: "bad", label: `Failed (exit code ${code})` };
 }

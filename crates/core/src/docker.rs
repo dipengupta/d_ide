@@ -330,7 +330,7 @@ fn service(name: &str, s: &Value, root: &Path) -> Service {
         .find(|(k, v)| (k == "description" || k.ends_with(".description")) && !v.is_empty())
         .map(|(_, v)| v);
     let guessed = written.is_none();
-    let about = written.or_else(|| guess(image.as_deref(), &words(s)));
+    let about = written.or_else(|| guess(name, image.as_deref(), &words(s)));
     Service {
         name: name.into(),
         image,
@@ -428,7 +428,7 @@ fn words(s: &Value) -> Vec<String> {
 
 /// Says what a service is for in fixed phrases, so nothing from its command
 /// can show up on screen.
-fn guess(image: Option<&str>, words: &[String]) -> Option<String> {
+fn guess(service: &str, image: Option<&str>, words: &[String]) -> Option<String> {
     let has = |word: &str| words.iter().any(|w| w == word);
     const COMMANDS: &[(&[&str], &str)] = &[
         (&["celery", "worker"], "Background worker (Celery)"),
@@ -547,10 +547,42 @@ fn guess(image: Option<&str>, words: &[String]) -> Option<String> {
         (&["cloudflared"], "Tunnel to the internet"),
         (&["wordpress"], "WordPress site"),
     ];
-    let image = image?.to_lowercase();
-    let name = image.rsplit('/').next()?.split([':', '@']).next()?;
-    let known = IMAGES.iter().find(|(names, _)| names.contains(&name))?;
-    Some(known.1.into())
+    let image = image.unwrap_or_default().to_lowercase();
+    let name = image.rsplit('/').next().unwrap_or_default();
+    let name = name.split([':', '@']).next().unwrap_or_default();
+    if let Some((_, about)) = IMAGES.iter().find(|(names, _)| names.contains(&name)) {
+        return Some((*about).into());
+    }
+
+    // Less certain: parts of names such as `run_worker`, in the command first.
+    const PARTS: &[(&[&str], &str)] = &[
+        (&["worker", "workers", "consumer"], "Background worker"),
+        (&["scheduler", "cron", "beat"], "Scheduled jobs"),
+        (
+            &["migrate", "migrations", "migration"],
+            "Database migrations",
+        ),
+        (&["backup", "backups"], "Backup"),
+        (&["test", "tests", "e2e"], "Tests"),
+    ];
+    const NAMES: &[(&[&str], &str)] = &[
+        (&["frontend", "web", "ui", "client"], "Web frontend"),
+        (&["backend", "api", "server"], "Backend"),
+        (&["proxy", "gateway"], "Proxy"),
+        (&["db", "database"], "Database"),
+    ];
+    let find = |list: &[(&[&str], &str)], text: &str| {
+        let text = text.to_lowercase();
+        let parts: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).collect();
+        let hit = |(names, _): &&(&[&str], &str)| names.iter().any(|n| parts.contains(n));
+        list.iter().find(hit).map(|(_, about)| (*about).into())
+    };
+    // Options and their values say little, so only what comes before them.
+    let command = words.iter().take_while(|w| !w.starts_with('-'));
+    let command = command.cloned().collect::<Vec<_>>().join(" ");
+    find(PARTS, &command)
+        .or_else(|| find(PARTS, service))
+        .or_else(|| find(NAMES, service))
 }
 
 #[cfg(test)]
@@ -668,6 +700,25 @@ mod tests {
         assert_eq!(about("web"), (Some("Web server (Python)"), true));
         assert_eq!(about("mail"), (Some("Shows test email"), false));
         assert_eq!(about("odd"), (None, false));
+
+        let guess = |service, command: &str| {
+            guess(
+                service,
+                None,
+                &words(&serde_json::json!({ "command": command })),
+            )
+        };
+        let worker = guess("mailer", "python manage.py run_worker --queue api");
+        assert_eq!(worker.as_deref(), Some("Background worker"));
+        assert_eq!(
+            guess("sync-scheduler", "").as_deref(),
+            Some("Scheduled jobs")
+        );
+        assert_eq!(guess("backend", "").as_deref(), Some("Backend"));
+        assert_eq!(
+            guess("operator", "python manage.py copy_database check"),
+            None
+        );
     }
 
     #[test]
