@@ -47,4 +47,9 @@ export class GitIndex {
       if (!at) return undefined;
     }
   }
+
+  /** Nothing inside an ignored folder can change the git state. */
+  allInsideIgnored(paths: string[]): boolean {
+    return paths.length > 0 && paths.every((path) => this.of(parentOf(path)) === "ignored");
+  }
 }

@@ -31,6 +31,17 @@ test("ignored files do not colour their folder", () => {
   assert.equal(index(["src/x.log", "ignored"]).of("src"), undefined);
 });
 
+test("changes inside ignored folders need no git check", () => {
+  const git = index(["out", "ignored", true], ["src/x.log", "ignored"], ["fresh", "new", true]);
+  assert.equal(git.allInsideIgnored(["out/a", "out/deep/b"]), true);
+  assert.equal(git.allInsideIgnored(["out/a", "src/b"]), false);
+  assert.equal(git.allInsideIgnored(["out"]), false); // the folder itself may be gone
+  assert.equal(git.allInsideIgnored([".gitignore"]), false);
+  assert.equal(git.allInsideIgnored(["src/x.log"]), false);
+  assert.equal(git.allInsideIgnored(["fresh/a"]), false);
+  assert.equal(git.allInsideIgnored([]), false);
+});
+
 test("a project that is new as a whole", () => {
   assert.equal(index(["", "new", true]).of("any/file"), "new");
 });

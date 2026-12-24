@@ -111,7 +111,8 @@ export class Project {
     for (const dir of changes.dirs) {
       if (!dir || this.expanded.has(dir)) void this.load(dir);
     }
-    void this.refreshGit();
+    // macOS also reports ignored folders, and a build writes thousands of files there.
+    if (changes.git || !this.git?.allInsideIgnored(changes.files)) void this.refreshGit();
     if (changes.files.length) this.onFiles(new Set(changes.files));
   }
 
