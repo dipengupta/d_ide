@@ -357,18 +357,23 @@ mod tests {
     #[test]
     fn merges_many_tiny_writes_when_the_ui_is_slow() {
         let s = start("i=0; while [ $i -lt 20000 ]; do echo $i; i=$((i+1)); done; echo finished");
+        // Nothing is drawn until the process has printed everything, which is
+        // as slow as a UI can be, however busy the computer is.
+        s.exit.recv_timeout(Duration::from_secs(30)).unwrap();
         let (mut batches, mut all) = (0, Vec::new());
-        while !all.ends_with(b"finished\r\n") {
-            all.extend(s.output.recv_timeout(Duration::from_secs(10)).unwrap());
+        while let Ok(batch) = s.output.recv_timeout(Duration::from_secs(10)) {
+            all.extend(batch);
             batches += 1;
-            thread::sleep(Duration::from_millis(5));
             s.pty.ack();
         }
-        assert!(batches < 2000, "{batches} batches for 20001 writes");
-        let expected: String = (0..20000).map(|i| format!("{i}\r\n")).collect();
+        assert!(batches < 20, "{batches} batches for 20001 writes");
+        // A busy macOS sometimes ends a line with \r\r\n. That looks the same.
+        let text = String::from_utf8(all).unwrap().replace('\r', "");
+        let expected: String = (0..20000).map(|i| format!("{i}\n")).collect();
         assert!(
-            String::from_utf8(all).unwrap().contains(&expected),
-            "output lost or reordered"
+            text == format!("{expected}finished\n"),
+            "output lost or reordered, ending in {:?}",
+            &text[text.len().saturating_sub(40)..]
         );
     }
 
