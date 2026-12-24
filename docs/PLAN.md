@@ -19,13 +19,15 @@ Not planned, but may be asked for: creating, renaming and deleting files from th
 
 ## First session on macOS
 
-Everything so far was built and tried on Linux (Ubuntu, KDE, Wayland). The automatic checks also build and test on macOS, but nobody has used the app there. Before step 3, run it and check:
+Steps 1 and 2 were built and tried on Linux (Ubuntu, KDE, Wayland). On macOS, key presses were checked by posting real key events inside a test copy of the app:
 
-- [ ] **Cmd+Q with unsaved edits.** The question before closing hangs on the window's close event, and Cmd+Q may skip it. Unsaved work could be lost, so check this first.
-- [ ] Cmd+C and Cmd+V in the terminal, and Cmd+S and Cmd+F in the editor.
-- [ ] Shift+Enter adds a line in Claude Code and in Codex. (Codex is unconfirmed on Linux too.)
-- [ ] The Option key: it is sent as Meta (`macOptionIsMeta`), which blocks characters typed with Option, such as `#` on a UK keyboard.
+- [x] **Cmd+Q with unsaved edits.** It did skip the question and lose the edits. Fixed in `src-tauri/src/quit.rs`, which also covers Quit in the Dock and logging out. A running agent is still ended without asking (step 3).
+- [x] Cmd+C and Cmd+V in the terminal, and Cmd+S and Cmd+F in the editor.
+- [ ] Shift+Enter adds a line in Claude Code and in Codex. The terminal sends the right keys (Escape, Enter), but neither agent has been tried on macOS. (Codex is unconfirmed on Linux too.)
+- [x] The Option key is sent as Meta (`macOptionIsMeta`), as intended. This blocks characters typed with Option, such as `#` on a UK keyboard; the owner's layout is US, so it stays.
 - [ ] The "Open folder…" window. It has not been tried on Linux either.
-- [ ] File watching. macOS watches the whole tree, ignored folders included, so a big build may cause many git checks. Watch the CPU during one.
-- [ ] Speed: `D_IDE_BENCH=1 target/release/d_ide`.
+- [x] File watching. A build in an ignored folder caused about 15 git calls a second. Now it causes none, because changes inside ignored folders skip the git check.
+- [x] Speed: 5 ms from key to screen, 9.5 MB of output in 0.3 s, full repaint at 54 fps with WebGL and 10 with DOM.
 - [ ] Agents are found when the app is opened from Finder, once there is a bundle.
+
+Cmd+W closes the whole window, not the current tab. Decide on that with the tabs in step 3.

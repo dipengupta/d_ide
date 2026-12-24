@@ -34,6 +34,8 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 - **Terminal output** is limited to a few undrawn batches (`MAX_UNDRAWN`). Sending to the webview returns at once, so without the limit every few bytes becomes a message and heavy output freezes the window. The interface must acknowledge every batch.
 - **Terminal commands stay synchronous** in `src-tauri/src/terminal.rs`: that keeps keystrokes in order.
 - **Saving** passes the version the edit started from. If the disk differs, nothing is written and the user is asked. Never bypass this: agents edit the same files.
+- **Quitting on macOS** does not close the window first. `quit.rs` turns it into a normal close when the interface has reported unsaved edits (`set_unsaved`), so anything else worth asking about has to be reported too.
+- **File names** must differ by more than case: macOS treats `Dialog.svelte` and `dialog.svelte.ts` imports as the same file.
 - **Git** runs with `--no-optional-locks`, so it cannot disturb an agent's own git commands or trigger the file watcher.
 - **Shells** start as login + interactive so that PATH and aliases load. Aliases also apply to scripted commands: a `cp` or `rm` aliased to `-i` will wait for an answer.
 - **WebGL** is the default for drawing terminals, with DOM as the fallback. In a full-screen repaint on Linux it managed 44 fps against 4 for DOM.

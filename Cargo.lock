@@ -667,6 +667,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "dide-core",
+ "objc2",
+ "objc2-app-kit",
  "serde",
  "serde_json",
  "tauri",

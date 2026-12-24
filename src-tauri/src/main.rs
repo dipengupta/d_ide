@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod project;
+mod quit;
 mod terminal;
 
 use tauri::{Manager, RunEvent};
@@ -40,12 +41,15 @@ fn main() {
         .setup(|app| {
             let config = app.path().app_config_dir()?;
             app.manage(project::Projects::new(config));
+            #[cfg(target_os = "macos")]
+            quit::ask_before_quitting(app.handle())?;
             Ok(())
         })
         .manage(terminal::Terminals::default())
         .invoke_handler(tauri::generate_handler![
             startup,
             bench_done,
+            quit::set_unsaved,
             project::recent_projects,
             project::forget_project,
             project::open_project,

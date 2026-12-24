@@ -33,6 +33,10 @@
 
   const git = $derived(project?.git);
 
+  // Cmd+Q on macOS never reaches this window, so the backend has to know.
+  const unsaved = $derived(!!files?.unsaved.length);
+  $effect(() => void invoke("set_unsaved", { unsaved }));
+
   async function mayEndAgent(): Promise<boolean> {
     if (!agent) return true;
     return !!(await choose(`End the ${agent} session?`, `${agent} is running in the terminal, and this closes it.`, [
