@@ -1,4 +1,5 @@
 import { TerminalSession, type Renderer } from "./terminal";
+import { THEMES } from "./themes";
 
 const frame = () => new Promise<number>((r) => requestAnimationFrame(r));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -42,7 +43,7 @@ async function gapsDuring(work: Promise<unknown>): Promise<number[]> {
 
 /** Time from sending a key to its echo being drawn, through the real process. */
 async function latency(host: HTMLElement, cwd: string, renderer: Renderer) {
-  const s = new TerminalSession(host, { cwd, renderer, command: "stty raw -echo; echo READY; exec cat" });
+  const s = new TerminalSession(host, { theme: THEMES[0], cwd, renderer, command: "stty raw -echo; echo READY; exec cat" });
   try {
     const ready = seen(s, "READY");
     await s.start();
@@ -78,6 +79,7 @@ async function latency(host: HTMLElement, cwd: string, renderer: Renderer) {
  */
 async function flood(host: HTMLElement, cwd: string, renderer: Renderer) {
   const s = new TerminalSession(host, {
+    theme: THEMES[0],
     cwd,
     renderer,
     command: `echo START; awk 'BEGIN{for(i=0;i<120000;i++) printf "\\033[3%dm%06d the quick brown fox jumps over the lazy dog, again and again\\033[0m\\n", i%8, i}' | cat; echo FINISHED; sleep 5`,
@@ -98,7 +100,7 @@ async function flood(host: HTMLElement, cwd: string, renderer: Renderer) {
 
 /** Redraws every cell in a new 24-bit colour each frame: a worst-case TUI. */
 async function repaint(host: HTMLElement, cwd: string, renderer: Renderer) {
-  const s = new TerminalSession(host, { cwd, renderer });
+  const s = new TerminalSession(host, { theme: THEMES[0], cwd, renderer });
   try {
     const { cols, rows } = s.term;
     let tick = 0;

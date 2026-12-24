@@ -3,6 +3,7 @@ import { tick } from "svelte";
 import { addBeside, panesOf, withShare, without, type Direction, type Layout } from "./layout";
 import { choose } from "./question.svelte";
 import { isMac, TerminalSession } from "./terminal";
+import { theme } from "./theme.svelte";
 
 export const KINDS = ["Shell", "Claude", "Codex"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -155,6 +156,7 @@ export class Sessions {
       cwd: this.root,
       command: COMMANDS[pane.kind],
       renderer: "webgl",
+      theme: theme.current,
       onExit: (code) => {
         // Typing "exit" closes a shell. An agent's last words stay readable.
         if (pane.kind === "Shell" && (code === 0 || performance.now() - started > STARTED)) this.remove([pane]);

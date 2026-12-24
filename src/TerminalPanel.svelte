@@ -4,6 +4,7 @@
   import { KINDS, type Pane, type Sessions, type Tab } from "./sessions.svelte";
   import Splitter from "./Splitter.svelte";
   import { isMac } from "./terminal";
+  import { theme } from "./theme.svelte";
 
   let { sessions }: { sessions: Sessions } = $props();
 
@@ -30,6 +31,11 @@
   // the webview only allows a few.
   $effect(() => {
     for (const pane of sessions.panes) pane.session?.setVisible(!!arranged?.panes.has(pane.id));
+  });
+
+  $effect(() => {
+    const colours = theme.current;
+    for (const pane of untrack(() => sessions.panes)) pane.session?.setTheme(colours);
   });
 
   const label = (tab: Tab) => sessions.panesIn(tab).map((p) => p.name).join(" | ");

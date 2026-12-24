@@ -165,9 +165,9 @@
   .node > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .now { font-size: 12px; }
   .now::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; }
-  .good { color: var(--git-new); }
-  .busy { color: var(--code-number); }
-  .bad { color: var(--git-conflicted); }
+  .good { color: var(--good); }
+  .busy { color: var(--busy); }
+  .bad { color: var(--bad); }
   .off { color: var(--muted); }
   .image, .ports { font-size: 12px; }
   .ports { font-family: var(--mono); font-size: 11px; }

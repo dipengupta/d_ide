@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- macOS shows these when it asks for permission, also on behalf of programs in the terminal. -->
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Needed to open projects kept on the Desktop, and for programs in the terminal.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Needed to open projects kept in Documents, and for programs in the terminal.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Needed to open projects kept in Downloads, and for programs in the terminal.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Needed to open projects kept on this disk, and for programs in the terminal.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Needed to open projects kept on this disk, and for programs in the terminal.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>A program in the terminal wants to control another app.</string>
+</dict>
+</plist>

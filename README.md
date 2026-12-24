@@ -2,7 +2,13 @@
 
 A light, agent-first IDE for Linux and macOS. Early work in progress: so far it has a project picker, a file tree with git colours, light file editing, terminals in tabs and splits for shells, Claude Code and Codex, a scratch pad for writing prompts, and a map of the project's Docker services.
 
-## Set up
+## Install on macOS
+
+Build the installer with `npm run tauri build` (see below), open the `.dmg` in `target/release/bundle/dmg` and drag d_ide to Applications. It needs macOS 13 or newer.
+
+It is not signed with an Apple developer account. On the Mac that built it, it opens normally. Another Mac refuses it the first time: allow it under System Settings > Privacy & Security > Open Anyway.
+
+## Set up for development
 
 Needs Node 22.18+, [Rust](https://rustup.rs) and the system tools for your platform:
 
@@ -19,6 +25,7 @@ Then:
 
     npm run app                          # development
     npm run tauri build -- --no-bundle   # optimised build: target/release/d_ide
+    npm run tauri build                  # installers: target/release/bundle
     cargo test                           # backend tests
     npm test                             # interface logic tests
     npm run check                        # type checks

@@ -17,6 +17,8 @@
   import ScratchPad from "./ScratchPad.svelte";
   import { Sessions } from "./sessions.svelte";
   import { isMac } from "./terminal";
+  import { setTheme, SYSTEM, theme } from "./theme.svelte";
+  import { THEMES } from "./themes";
   import TerminalPanel from "./TerminalPanel.svelte";
   import Tree from "./Tree.svelte";
 
@@ -196,6 +198,10 @@
       <span class="count">Not a git repository</span>
     {/if}
     <span class="space"></span>
+    <select aria-label="Theme" title="Colours" bind:value={() => theme.choice, setTheme}>
+      {#each THEMES as { name }}<option>{name}</option>{/each}
+      <option value={SYSTEM}>Like the system</option>
+    </select>
     {#if docker?.files.length}
       <button class="toggle" aria-pressed={mapOpen} title="{mapOpen ? 'Hide' : 'Show'} the map of Docker services" onclick={() => (mapOpen ? closeMap() : (mapOpen = true))}>Docker</button>
     {/if}
@@ -254,6 +260,7 @@
   .branch { margin-left: 6px; font-family: var(--mono); font-size: 12px; }
   .count { color: var(--muted); }
   .space { flex: 1; }
+  header select { padding: 3px 4px; color: var(--muted); border-color: transparent; background: none; }
   .toggle[aria-pressed="true"] { background: var(--selection); }
   .body { flex: 1; min-height: 0; display: flex; }
   nav { flex: none; background: var(--bar); }

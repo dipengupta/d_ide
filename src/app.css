@@ -1,27 +1,5 @@
+/* Colours come from themes.ts. */
 :root {
-  color-scheme: dark;
-  --bg: #16181d;
-  --bar: #1e2128;
-  --line: #2c313b;
-  --hover: #1f232b;
-  --selection: #2b3a55;
-  --match: #5a4a1e;
-  --warn: #4a3a1c;
-  --text: #d5d9e0;
-  --muted: #99a1ae;
-  --accent: #8ab4ff;
-  --git-modified: #7fb2ff;
-  --git-staged: #5fd0c5;
-  --git-new: #8fd07a;
-  --git-conflicted: #ff7b72;
-  --git-ignored: #7d8694;
-  --code-keyword: #c49bff;
-  --code-string: #a5d68a;
-  --code-comment: #7f8998;
-  --code-number: #f2b27a;
-  --code-function: #7fb2ff;
-  --code-type: #5fd0c5;
-  --code-name: #e3c78a;
   --mono: "JetBrains Mono", "Fira Code", Menlo, "DejaVu Sans Mono", monospace;
   font: 13px/1.4 system-ui, sans-serif;
 }
@@ -32,7 +10,7 @@ button, input, select {
   font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px;
 }
-button.primary { color: #10131a; background: var(--accent); border-color: var(--accent); }
+button.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 button:hover:enabled { border-color: var(--accent); }
 button:disabled { opacity: 0.6; }
 :is(button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }

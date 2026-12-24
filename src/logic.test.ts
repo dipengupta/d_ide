@@ -5,6 +5,7 @@ import { around, draw, shared, type Part } from "./graph.ts";
 import { shortcut } from "./keys.ts";
 import { addBeside, arrange, neighbour, panesOf, withShare, without, type Layout } from "./layout.ts";
 import { summary } from "./status.ts";
+import { terminalColours, THEMES, variables } from "./themes.ts";
 import { difference, indentation } from "./text.ts";
 
 const index = (...changes: [string, Kind, boolean?][]) =>
@@ -162,4 +163,37 @@ test("one line for all containers of a service", () => {
   assert.equal(of(["exited", "Exited (0) 1 hour ago"]), "off: Exited");
   assert.equal(of(["exited", "Exited (143) 1 hour ago"]), "off: Exited");
   assert.equal(of(["exited", "Exited (1) 1 hour ago"]), "bad: Failed (exit code 1)");
+});
+
+/** As defined by WCAG: 1 is invisible, 4.5 is comfortable for normal text. */
+function contrast(a: string, b: string): number {
+  const light = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+test("every theme can be read", () => {
+  const weak: string[] = [];
+  for (const theme of THEMES) {
+    const v = variables(theme);
+    const need = (what: string, front: string, back: string, least = 4.5) => {
+      const c = contrast(front, back);
+      if (c < least) weak.push(`${theme.name}: ${what} ${c.toFixed(2)}`);
+    };
+    for (const [name, colour] of Object.entries({ ...v, ...terminalColours(theme) })) {
+      assert.match(colour, /^#[0-9a-f]{6}$/, `${theme.name}: ${name}`);
+    }
+    for (const back of ["bg", "bar", "hover", "selection", "warn", "match"]) need(`text on ${back}`, v.text, v[back]);
+    for (const back of ["bg", "bar"]) need(`muted on ${back}`, v.muted, v[back]);
+    need("button", v["on-accent"], v.accent);
+    for (const name of Object.keys(v).filter((n) => n.startsWith("code-"))) need(name, v[name], v.bg);
+    for (const name of Object.keys(v).filter((n) => /^git-|^good|^busy|^bad/.test(n))) need(name, v[name], v.bar);
+    for (const [name, colour] of Object.entries(terminalColours(theme))) {
+      if (!/ground|Accent|black/.test(name)) need(`terminal ${name}`, colour, theme.bg);
+    }
+  }
+  assert.deepEqual(weak, []);
 });

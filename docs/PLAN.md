@@ -4,7 +4,7 @@ The aim: pick a project, see its files, git state and Docker setup, write a prom
 
 ## Status
 
-Steps 1 to 5 are done, steps 3 to 5 only on the `macos` branch so far. **Step 6 is next and has not been started.**
+All six steps are done on the `macos` branch. `main`, the Linux version, has steps 1 and 2. **Next: choose from the extras below, or bring steps 3 to 6 to Linux.**
 
 1. **Terminal test: done.** The question was whether terminals would lag in Linux's webview. They don't: 6 ms from key to screen, 9.5 MB of output in 0.5 s. We stay with Tauri. Electron was the fallback.
 2. **Projects and tree: done.** Picker with recents, live tree with git colours, tabs with light editing, and questions before anything unsaved is lost.
@@ -25,7 +25,11 @@ Steps 1 to 5 are done, steps 3 to 5 only on the `macos` branch so far. **Step 6 
    - A main compose file is read with its override file. Another one, such as `compose.prod.yaml`, is read alone, or together with the main file if it is not complete by itself.
    - Live status is asked for every 3 seconds while the map is open.
    - Tried on a real project with ten services and a running Docker: the map shows in about 0.3 s, and none of its secrets reached the interface.
-6. **Themes and packaging: next.** About five themes covering interface, editor and terminal together (colours are already CSS variables in `src/app.css`; the terminal's are in `src/terminal.ts`). Linux AppImage/.deb and a macOS .dmg.
+6. **Themes and packaging: done for macOS on the `macos` branch.** Decisions:
+   - Midnight, Mocha and Ember are dark, Daylight and Paper are light, and "Like the system" switches between Midnight and Daylight. A test keeps all text at a contrast of 4.5 or more.
+   - Light themes also darken the colours that programs in the terminal choose themselves, which are often meant for a dark background.
+   - The macOS `.dmg` is for Apple silicon and is not signed with an Apple developer account, so another Mac refuses it until it is allowed in System Settings.
+   - Not tried yet: the Linux `.deb` and AppImage, which are configured but were never built.
 
 **Extras, to choose from after step 6:** diff view of what the agent changed, "agent needs you" badge on tabs, saved prompt snippets, `@file` insertion from the tree, container logs, one git worktree per agent.
 
@@ -42,4 +46,4 @@ Steps 1 and 2 were built and tried on Linux (Ubuntu, KDE, Wayland). On macOS, ke
 - [ ] The "Open folder…" window. It has not been tried on Linux either.
 - [x] File watching. A build in an ignored folder caused about 15 git calls a second. Now it causes none, because changes inside ignored folders skip the git check.
 - [x] Speed: 5 ms from key to screen, 9.5 MB of output in 0.3 s, full repaint at 54 fps with WebGL and 10 with DOM.
-- [ ] Agents are found when the app is opened from Finder, once there is a bundle.
+- [x] Agents are found when the app is opened from Finder. Checked with an installed copy: `claude`, `codex`, `docker` and `git`.

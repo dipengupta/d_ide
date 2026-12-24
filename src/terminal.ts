@@ -6,6 +6,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
+import { contrastFor, terminalColours, type Theme } from "./themes";
 
 export type Renderer = "webgl" | "dom";
 
@@ -14,6 +15,7 @@ export interface TerminalOptions {
   /** Run through the login shell; leave out for an interactive shell. */
   command?: string;
   renderer: Renderer;
+  theme: Theme;
   onExit?: (code: number) => void;
 }
 
@@ -39,7 +41,8 @@ export class TerminalSession {
       scrollback: 10_000,
       cursorBlink: true,
       macOptionIsMeta: true,
-      theme: { background: "#16181d", foreground: "#d5d9e0", cursor: "#8ab4ff" },
+      theme: terminalColours(opts.theme),
+      minimumContrastRatio: contrastFor(opts.theme),
     });
     this.term.loadAddon(this.fit);
     this.term.loadAddon(new Unicode11Addon());
@@ -57,6 +60,12 @@ export class TerminalSession {
       });
     });
     this.observer.observe(host);
+  }
+
+  setTheme(theme: Theme) {
+    if (this.closed) return;
+    this.term.options.theme = terminalColours(theme);
+    this.term.options.minimumContrastRatio = contrastFor(theme);
   }
 
   /** While hidden, output is still read but nothing is drawn. */
