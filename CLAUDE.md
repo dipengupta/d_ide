@@ -10,7 +10,7 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 - Commit after each step. Push only when asked.
 - Light editing only: no autocomplete, language servers, debugging or refactoring. Extras wait until after step 6.
 - This repository is public. Keep private project names, personal paths and work email addresses out of it. Check `git config user.email` before the first commit on a new machine; use the GitHub noreply address already in the history.
-- One codebase and one `main` branch for both systems. Put differences behind `cfg!(target_os = "macos")` in Rust or `isMac` in TypeScript, never in a separate branch.
+- Two branches: `main` is the Linux version and `macos` is the Mac version, where Mac development happens. Do not merge one into the other unless asked. Still put system differences behind `cfg!(target_os = "macos")` in Rust or `isMac` in TypeScript, so that changes can move between the branches.
 
 ## Commands
 
