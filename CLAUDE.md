@@ -27,7 +27,7 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 
 - `crates/core`: everything that does not need a window, with its tests. `pty.rs` terminals, `git.rs` status, `files.rs` listing/reading/saving, `watch.rs` file watching, `projects.rs` recent projects.
 - `src-tauri`: thin commands over the core crate. New permissions go in `capabilities/default.json`.
-- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `terminal.ts` xterm.js sessions, `dialog.svelte.ts` in-app questions, `git.ts` and `text.ts` plain logic with tests, `bench.ts` measurements.
+- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `terminal.ts` xterm.js sessions, `question.svelte.ts` in-app questions (shown by `Dialog.svelte`), `git.ts` and `text.ts` plain logic with tests, `bench.ts` measurements.
 
 ## Things that are easy to break
 

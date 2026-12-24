@@ -6,7 +6,7 @@ import { Compartment, EditorState, type StateEffect, type Text, type Transaction
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { invoke } from "@tauri-apps/api/core";
-import { choose } from "./dialog.svelte";
+import { choose } from "./question.svelte";
 import { difference, indentation } from "./text";
 
 type Content =

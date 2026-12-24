@@ -3,7 +3,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount, tick } from "svelte";
   import Dialog from "./Dialog.svelte";
-  import { choose } from "./dialog.svelte";
+  import { choose } from "./question.svelte";
   import Editor from "./Editor.svelte";
   import { Files } from "./files.svelte";
   import Picker from "./Picker.svelte";

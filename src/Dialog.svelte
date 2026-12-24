@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dialog } from "./dialog.svelte";
+  import { dialog } from "./question.svelte";
 
   const show = (node: Element) => {
     const before = document.activeElement as HTMLElement | null;
