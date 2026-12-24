@@ -4,7 +4,7 @@ The aim: pick a project, see its files, git state and Docker setup, write a prom
 
 ## Status
 
-Steps 1 to 4 are done, steps 3 and 4 only on the `macos` branch so far. **Step 5 is next and has not been started.**
+Steps 1 to 5 are done, steps 3 to 5 only on the `macos` branch so far. **Step 6 is next and has not been started.**
 
 1. **Terminal test: done.** The question was whether terminals would lag in Linux's webview. They don't: 6 ms from key to screen, 9.5 MB of output in 0.5 s. We stay with Tauri. Electron was the fallback.
 2. **Projects and tree: done.** Picker with recents, live tree with git colours, tabs with light editing, and questions before anything unsaved is lost.
@@ -19,8 +19,13 @@ Steps 1 to 4 are done, steps 3 and 4 only on the `macos` branch so far. **Step 5
    - Cmd+Enter pastes into the last agent used, or the one picked in the pad, and never sends it. The text stays in the pad.
    - A program that does not support pasting would treat each line break as Enter, so the app asks before pasting several lines into one.
    - Column select and multiple cursors work in the file editor too.
-5. **Docker map: next.** Services as boxes with image, ports and live status; lines for `depends_on`, shared networks and volumes. "What it does" is inferred from image, command and labels. View-only, with environment values hidden. Some projects have several compose files, so it needs a file selector. Data comes from the installed `docker` command, so the active Docker context applies.
-6. **Themes and packaging.** About five themes covering interface, editor and terminal together (colours are already CSS variables in `src/app.css`; the terminal's are in `src/terminal.ts`). Linux AppImage/.deb and a macOS .dmg.
+5. **Docker map: done on the `macos` branch.** The "Docker" button appears when the project has a compose file. View-only. Decisions:
+   - Environment values and commands never leave the Rust side. The map shows variable names, and what a service does in fixed phrases guessed from its image or command, unless a `description` label says it.
+   - Lines for `depends_on`, and for networks and volumes that several services share. A network that joins every service is left out.
+   - A main compose file is read with its override file. Another one, such as `compose.prod.yaml`, is read alone, or together with the main file if it is not complete by itself.
+   - Live status is asked for every 3 seconds while the map is open.
+   - Not tried yet: live status from a running Docker. Tests used a stand-in for `docker ps`; reading compose files was tried with the real one.
+6. **Themes and packaging: next.** About five themes covering interface, editor and terminal together (colours are already CSS variables in `src/app.css`; the terminal's are in `src/terminal.ts`). Linux AppImage/.deb and a macOS .dmg.
 
 **Extras, to choose from after step 6:** diff view of what the agent changed, "agent needs you" badge on tabs, saved prompt snippets, `@file` insertion from the tree, container logs, one git worktree per agent.
 

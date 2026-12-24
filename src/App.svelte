@@ -1,8 +1,11 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
+  import { listen } from "@tauri-apps/api/event";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount, tick } from "svelte";
   import Dialog from "./Dialog.svelte";
+  import { Docker } from "./docker.svelte";
+  import DockerMap from "./DockerMap.svelte";
   import { shortcut } from "./keys";
   import { choose, dialog } from "./question.svelte";
   import Editor from "./Editor.svelte";
@@ -23,6 +26,8 @@
   let files = $state.raw<Files | null>(null);
   let sessions = $state.raw<Sessions | null>(null);
   let pad = $state.raw<Files | null>(null);
+  let docker = $state.raw<Docker | null>(null);
+  let mapOpen = $state(false);
   let picking = $state(false);
   let problem = $state<string | null>(null);
   let ready = $state(false);
@@ -65,6 +70,16 @@
     return (!sessions || (await sessions.mayEnd())) && (await mayCloseFiles()) && (await mayClosePad());
   }
 
+  function send(text: string) {
+    mapOpen = false; // it covers the terminal the text goes to
+    void sessions?.paste(text);
+  }
+
+  function closeMap() {
+    mapOpen = false;
+    void sessions?.focus();
+  }
+
   async function togglePad(open: boolean) {
     padOpen = open;
     await tick();
@@ -79,12 +94,19 @@
     try {
       const next = await Project.open(path);
       const nextFiles = new Files(next.root);
-      const nextPad = await openPad(next.root, (text) => void sessions?.paste(text));
-      next.onFiles = (paths) => nextFiles.changed(paths);
+      const nextPad = await openPad(next.root, send);
+      const nextDocker = new Docker(next.root);
+      void nextDocker.find().catch(() => {}); // the button just stays away
+      next.onFiles = (paths) => {
+        nextFiles.changed(paths);
+        void nextDocker.changed(paths).catch(() => {});
+      };
       project?.close();
       project = next;
       files = nextFiles;
       pad = nextPad;
+      docker = nextDocker;
+      mapOpen = false;
       picking = false;
       void getCurrentWindow().setTitle(`${next.name} - d_ide`).catch(() => {});
       sessions = new Sessions(next.root);
@@ -93,6 +115,19 @@
       problem = String(error);
       picking = true;
     }
+  }
+
+  /** What Cmd+W means depends on where the keyboard is. */
+  function closeCurrent() {
+    const active = document.activeElement;
+    if (dialog.open) return;
+    if (picking) {
+      if (project) picking = false;
+      else void getCurrentWindow().close();
+    } else if (active?.closest(".pad")) void togglePad(false);
+    else if (mapOpen) closeMap();
+    else if (files?.active && !active?.closest(".terminal")) void files.close(files.active);
+    else void sessions?.closeFocused();
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -107,23 +142,22 @@
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat && action.do !== "cycle") return;
+    if (action.do === "close") return closeCurrent();
+    if (action.do !== "pad" || inPad) mapOpen = false; // it covers the terminals these act on
     if (action.do === "new") sessions.open("Shell");
     else if (action.do === "split") sessions.open("Shell", action.direction);
     else if (action.do === "focus") panel?.focusSide(action.side);
     else if (action.do === "tab") sessions.show(sessions.tabs[action.index]);
     else if (action.do === "cycle") sessions.cycle(action.by);
-    else if (action.do === "pad") {
-      if (inPad) void sessions.focus();
-      else void togglePad(true);
-    } else if (inPad) void togglePad(false);
-    else if (files?.active && !inTerminal) void files.close(files.active);
-    else void sessions.closeFocused();
+    else if (inPad) void sessions.focus();
+    else void togglePad(true);
   }
 
   onMount(() => {
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
       if (!(await mayLeave())) event.preventDefault();
     });
+    const unlistenClose = listen("close-current", closeCurrent); // from the macOS menu
     void (async () => {
       const startup = await invoke<{ project: string | null; bench: boolean }>("startup");
       ready = true;
@@ -137,7 +171,7 @@
       } else if (startup.project) await openProject(startup.project);
       else picking = true;
     })();
-    return () => void unlisten.then((stop) => stop());
+    return () => void Promise.all([unlisten, unlistenClose]).then((all) => all.forEach((stop) => stop()));
   });
 </script>
 
@@ -161,6 +195,10 @@
     {:else if project && !project.problem}
       <span class="count">Not a git repository</span>
     {/if}
+    <span class="space"></span>
+    {#if docker?.files.length}
+      <button class="toggle" aria-pressed={mapOpen} title="{mapOpen ? 'Hide' : 'Show'} the map of Docker services" onclick={() => (mapOpen ? closeMap() : (mapOpen = true))}>Docker</button>
+    {/if}
     {#if pad}
       <button class="toggle" aria-pressed={padOpen} title="{padOpen ? 'Hide' : 'Show'} the scratch pad ({isMac ? '⌘J' : 'Ctrl+Shift+J'})" onclick={() => togglePad(!padOpen)}>Scratch pad</button>
     {/if}
@@ -170,22 +208,28 @@
       {const open = $derived(files)}
       <nav style:width="{treeWidth}px">
         {#key project}
-          <Tree {project} selected={files.active?.path ?? null} onOpen={(path, keep) => open.open(path, keep)} />
+          <Tree {project} selected={files.active?.path ?? null} onOpen={(path, keep) => { mapOpen = false; void open.open(path, keep); }} />
         {/key}
       </nav>
       <Splitter label="File tree width" direction="vertical" bind:value={treeWidth} min={140} max={windowWidth - 300} />
     {/if}
-    <div class="main">
-      {#if files?.list.length}
-        <div class="files" style:height="{editorHeight}px">
-          {#key files}<Editor {files} />{/key}
+    <div class="center">
+      <!-- Covered and not removed, so the terminals keep running. -->
+      <div class="main" inert={mapOpen}>
+        {#if files?.list.length}
+          <div class="files" style:height="{editorHeight}px">
+            {#key files}<Editor {files} />{/key}
+          </div>
+          <Splitter label="Editor height" direction="horizontal" bind:value={editorHeight} min={120} max={windowHeight - 200} />
+        {/if}
+        <div class="terminal">
+          {#if bench}<div class="bench" bind:this={host}></div>{/if}
+          {#key sessions}{#if sessions}<TerminalPanel {sessions} bind:this={panel} />{/if}{/key}
         </div>
-        <Splitter label="Editor height" direction="horizontal" bind:value={editorHeight} min={120} max={windowHeight - 200} />
-      {/if}
-      <div class="terminal">
-        {#if bench}<div class="bench" bind:this={host}></div>{/if}
-        {#key sessions}{#if sessions}<TerminalPanel {sessions} bind:this={panel} />{/if}{/key}
       </div>
+      {#if mapOpen && docker}
+        <div class="map">{#key docker}<DockerMap {docker} onClose={closeMap} />{/key}</div>
+      {/if}
     </div>
     {#if padOpen && pad && sessions}
       <Splitter
@@ -193,7 +237,7 @@
         bind:value={() => windowWidth - padWidth, (left) => (padWidth = windowWidth - left)}
       />
       <aside class="pad" style:width="{padWidth}px">
-        {#key pad}<ScratchPad {pad} {sessions} onClose={() => togglePad(false)} />{/key}
+        {#key pad}<ScratchPad {pad} {sessions} onSend={send} onClose={() => togglePad(false)} />{/key}
       </aside>
     {/if}
   </div>
@@ -209,11 +253,13 @@
   footer { border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
   .branch { margin-left: 6px; font-family: var(--mono); font-size: 12px; }
   .count { color: var(--muted); }
-  .toggle { margin-left: auto; }
+  .space { flex: 1; }
   .toggle[aria-pressed="true"] { background: var(--selection); }
   .body { flex: 1; min-height: 0; display: flex; }
   nav { flex: none; background: var(--bar); }
-  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .center { flex: 1; min-width: 0; position: relative; }
+  .main { height: 100%; display: flex; flex-direction: column; }
+  .map { position: absolute; inset: 0; z-index: 2; }
   .files { flex: none; min-height: 0; }
   .pad { flex: none; max-width: 60%; min-width: 0; }
   .terminal { flex: 1; min-height: 0; }

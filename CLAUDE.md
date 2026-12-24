@@ -25,9 +25,9 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 
 ## Layout
 
-- `crates/core`: everything that does not need a window, with its tests. `pty.rs` terminals, `git.rs` status, `files.rs` listing/reading/saving, `watch.rs` file watching, `projects.rs` recent projects, `pads.rs` where scratch pads are kept.
-- `src-tauri`: thin commands over the core crate. New permissions go in `capabilities/default.json`.
-- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `terminal.ts` one xterm.js terminal, `sessions.svelte.ts` the tabs, splits and agents (shown by `TerminalPanel.svelte`), `pad.ts` the scratch pad (a `Files` with `autosave`, shown by `ScratchPad.svelte`), `layout.ts` how a tab is split, `keys.ts` shortcuts, `question.svelte.ts` in-app questions (shown by `Dialog.svelte`), `git.ts` and `text.ts` plain logic (tested in `logic.test.ts`, with `layout.ts` and `keys.ts`), `bench.ts` measurements.
+- `crates/core`: everything that does not need a window, with its tests. `pty.rs` terminals, `git.rs` status, `files.rs` listing/reading/saving, `watch.rs` file watching, `projects.rs` recent projects, `pads.rs` where scratch pads are kept, `docker.rs` compose files and containers.
+- `src-tauri`: thin commands over the core crate, plus `quit.rs` and `menu.rs` for macOS. New permissions go in `capabilities/default.json`.
+- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `terminal.ts` one xterm.js terminal, `sessions.svelte.ts` the tabs, splits and agents (shown by `TerminalPanel.svelte`), `pad.ts` the scratch pad (a `Files` with `autosave`, shown by `ScratchPad.svelte`), `docker.svelte.ts` the Docker map's data (shown by `DockerMap.svelte`), `graph.ts` where its boxes go, `status.ts` container states, `layout.ts` how a tab is split, `keys.ts` shortcuts, `question.svelte.ts` in-app questions (shown by `Dialog.svelte`), `git.ts` and `text.ts` plain logic (tested in `logic.test.ts`, with `layout.ts`, `keys.ts`, `graph.ts` and `status.ts`), `bench.ts` measurements.
 
 ## Things that are easy to break
 
@@ -38,6 +38,8 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 - **File names** must differ by more than case: macOS treats `Dialog.svelte` and `dialog.svelte.ts` imports as the same file.
 - **Git** runs with `--no-optional-locks`, so it cannot disturb an agent's own git commands or trigger the file watcher.
 - **Shells** start as login + interactive so that PATH and aliases load. Aliases also apply to scripted commands: a `cp` or `rm` aliased to `-i` will wait for an answer.
+- **Secrets in compose files**: `docker compose config` prints all environment values. Only `docker.rs` may see them, and the test `secrets_never_leave` guards that. Docker is only ever read, never changed.
+- **Cmd+W on macOS** goes to the menu bar when nothing in the page has the keyboard. `menu.rs` therefore sends it to `closeCurrent` in `App.svelte`. Do not bring back Tauri's default menu: its Cmd+W closes the window.
 - **Pad file names** (`pads.rs`) must never change, or existing pads would be lost.
 - **Pasting into an agent** goes through `Sessions.paste`, which drops trailing line breaks and checks for bracketed paste. Without that, text would be sent before the user has read it.
 - **Panes** are drawn as one flat list placed by `arrange`. Never move a terminal to another parent in the page: that would restart it.
@@ -46,4 +48,4 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 
 ## Checking the interface
 
-There is no end-to-end suite in the repository. Steps 1 to 4 were checked by temporarily importing a driver script from `src/main.ts` that clicked through the real app on a throwaway repository, then removing it. On Linux it ran in a private display: `dbus-run-session kwin_wayland --virtual --no-lockscreen --exit-with-session <script>`. A locked or hidden window does not draw, which makes terminal tests stall. Point `XDG_CONFIG_HOME` elsewhere on Linux to keep test projects out of the recent list.
+There is no end-to-end suite in the repository. Steps 1 to 5 were checked by temporarily importing a driver script from `src/main.ts` that clicked through the real app on a throwaway repository, then removing it. On Linux it ran in a private display: `dbus-run-session kwin_wayland --virtual --no-lockscreen --exit-with-session <script>`. A locked or hidden window does not draw, which makes terminal tests stall. Point `XDG_CONFIG_HOME` elsewhere on Linux, or `HOME` on macOS, to keep test projects out of the recent list. On macOS the webview's `localStorage` (panel sizes, open pad, chosen compose file) stays shared with the real app even then, so put it back afterwards.

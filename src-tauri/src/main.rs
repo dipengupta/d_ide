@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod menu;
 mod project;
 mod quit;
 mod terminal;
@@ -42,7 +44,10 @@ fn main() {
             let config = app.path().app_config_dir()?;
             app.manage(project::Projects::new(config));
             #[cfg(target_os = "macos")]
-            quit::ask_before_quitting(app.handle())?;
+            {
+                menu::set(app)?;
+                quit::ask_before_quitting(app.handle())?;
+            }
             Ok(())
         })
         .manage(terminal::Terminals::default())
@@ -58,6 +63,9 @@ fn main() {
             project::git_status,
             project::read_file,
             project::write_file,
+            project::compose_files,
+            project::compose_project,
+            project::compose_containers,
             terminal::term_open,
             terminal::term_write,
             terminal::term_ack,

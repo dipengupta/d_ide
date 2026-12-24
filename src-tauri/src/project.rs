@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use dide_core::docker::{self, Container};
 use dide_core::files::{self, Entry, FileContent, SaveResult};
 use dide_core::git::{self, Status};
 use dide_core::pads;
@@ -124,4 +125,19 @@ pub fn write_file(
     expected: Option<String>,
 ) -> Answer<SaveResult> {
     files::write_file(Path::new(&root), &path, &text, crlf, expected.as_deref()).map_err(self::text)
+}
+
+#[tauri::command(async)]
+pub fn compose_files(root: String) -> Vec<String> {
+    docker::find(Path::new(&root))
+}
+
+#[tauri::command(async)]
+pub fn compose_project(root: String, file: String) -> Answer<docker::Project> {
+    docker::load(Path::new(&root), &file).map_err(text)
+}
+
+#[tauri::command(async)]
+pub fn compose_containers(project: String) -> Answer<Vec<Container>> {
+    docker::containers(&project).map_err(text)
 }

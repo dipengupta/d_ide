@@ -1,3 +1,4 @@
+pub mod docker;
 pub mod files;
 pub mod git;
 pub mod pads;

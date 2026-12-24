@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GitIndex, type Kind } from "./git.ts";
+import { around, draw, shared, type Part } from "./graph.ts";
 import { shortcut } from "./keys.ts";
 import { addBeside, arrange, neighbour, panesOf, withShare, without, type Layout } from "./layout.ts";
+import { summary } from "./status.ts";
 import { difference, indentation } from "./text.ts";
 
 const index = (...changes: [string, Kind, boolean?][]) =>
@@ -113,4 +115,51 @@ test("shortcuts leave the terminal's own keys alone", () => {
   }
   for (const key of "cvsf") assert.equal(press(key, `Key${key.toUpperCase()}`, "M", true), undefined);
   for (const key of "cv") assert.equal(press(key, `Key${key.toUpperCase()}`, "CS", false), undefined);
+});
+
+const part = (name: string, needs: string[] = [], networks: string[] = ["default"], volumes: string[] = []): Part => ({ name, needs, networks, volumes });
+
+test("the map puts what is needed to the right", () => {
+  const graph = draw([part("db"), part("api", ["db", "cache"]), part("cache"), part("web", ["api"])]);
+  const x = (name: string) => graph.nodes.find((n) => n.name === name)!.x;
+  assert.ok(x("web") < x("api") && x("api") < x("db"));
+  assert.equal(x("db"), x("cache"));
+  assert.equal(graph.edges.length, 3);
+  assert.deepEqual([...around(graph, "service:api")].sort(), ["service:api", "service:cache", "service:db", "service:web"]);
+});
+
+test("the map only shows networks and volumes that tell something", () => {
+  const parts = [part("web", [], ["front", "all"]), part("api", [], ["front", "back", "all"], ["data", "data"]), part("db", [], ["back", "all"], ["data", "own"])];
+  assert.deepEqual(shared(parts, "networks"), ["front", "back"]);
+  assert.deepEqual(shared(parts, "volumes"), ["data"]);
+  assert.equal(draw(parts).edges.filter((e) => e.kind === "volume").length, 2);
+});
+
+test("boxes on the map never overlap", () => {
+  const names = Array.from({ length: 15 }, (_, i) => `s${i}`);
+  const { nodes, width, height } = draw(names.map((n, i) => part(n, i > 12 ? ["s0", "s1"] : [])));
+  for (const a of nodes) {
+    assert.ok(a.x + a.width <= width && a.y + a.height <= height);
+    for (const b of nodes) {
+      assert.ok(a === b || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+    }
+  }
+  assert.deepEqual(draw([]).nodes, []);
+  assert.equal(draw([part("a", ["b"]), part("b", ["a"])]).nodes.length, 2);
+});
+
+test("one line for all containers of a service", () => {
+  const of = (...all: [string, string][]) => {
+    const { tone, label } = summary(all.map(([state, status]) => ({ service: "a", name: "a-1", state, status })));
+    return `${tone}: ${label}`;
+  };
+  assert.equal(of(), "off: Not started");
+  assert.equal(of(["running", "Up 2 hours"]), "good: Running");
+  assert.equal(of(["running", "Up 2 hours (healthy)"], ["running", "Up 1 hour (healthy)"]), "good: Healthy ×2");
+  assert.equal(of(["running", "Up 2 hours (healthy)"], ["running", "Up 1 hour (unhealthy)"]), "bad: Unhealthy");
+  assert.equal(of(["running", "Up 1 second (health: starting)"]), "busy: Starting");
+  assert.equal(of(["running", "Up 1 hour"], ["exited", "Exited (1) 1 hour ago"]), "busy: 1 of 2 running");
+  assert.equal(of(["exited", "Exited (0) 1 hour ago"]), "off: Finished");
+  assert.equal(of(["exited", "Exited (143) 1 hour ago"]), "off: Stopped");
+  assert.equal(of(["exited", "Exited (1) 1 hour ago"]), "bad: Failed (exit code 1)");
 });

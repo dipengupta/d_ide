@@ -4,7 +4,7 @@
   import type { Sessions } from "./sessions.svelte";
   import { isMac } from "./terminal";
 
-  let { pad, sessions, onClose }: { pad: Files; sessions: Sessions; onClose: () => void } = $props();
+  let { pad, sessions, onSend, onClose }: { pad: Files; sessions: Sessions; onSend: (text: string) => void; onClose: () => void } = $props();
   const open = $derived(sessions.panes.filter((p) => !p.ended));
 </script>
 
@@ -18,7 +18,7 @@
       {#if !sessions.target}<option value={0} disabled>No agent</option>{/if}
       {#each open as pane (pane.id)}<option value={pane.id}>{pane.name}</option>{/each}
     </select>
-    <button title="Pastes the selected text, or all of it, without sending it" onclick={() => sessions.paste(pad.text())}>Paste {isMac ? "⌘↵" : "Ctrl+↵"}</button>
+    <button title="Pastes the selected text, or all of it, without sending it" onclick={() => onSend(pad.text())}>Paste {isMac ? "⌘↵" : "Ctrl+↵"}</button>
     <button class="close" aria-label="Hide the scratch pad" title="Hide ({isMac ? '⌘W' : 'Ctrl+Shift+W'})" onclick={onClose}>×</button>
   </div>
   <div class="text"><Editor files={pad} label="Scratch pad" tabs={false} /></div>
