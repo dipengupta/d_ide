@@ -403,9 +403,10 @@ mod tests {
         )
         .unwrap();
         wait_until(&pty, false);
-        pty.write("sleep 30\r").unwrap();
+        pty.write("cat\r").unwrap();
         wait_until(&pty, true);
-        pty.write("\x03").unwrap();
+        // Not Ctrl+C: that is lost if it arrives before the program has started.
+        pty.write("\x04").unwrap();
         wait_until(&pty, false);
     }
 
