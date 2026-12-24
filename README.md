@@ -1,6 +1,6 @@
 # d_ide
 
-A light, agent-first IDE for Linux and macOS. Early work in progress: so far it has a project picker, a file tree with git colours, light file editing, and terminals in tabs and splits for shells, Claude Code and Codex.
+A light, agent-first IDE for Linux and macOS. Early work in progress: so far it has a project picker, a file tree with git colours, light file editing, terminals in tabs and splits for shells, Claude Code and Codex, and a scratch pad for writing prompts.
 
 ## Set up
 
@@ -24,5 +24,30 @@ Then:
     npm run check                        # type checks
 
 Pass a folder to open it: `target/release/d_ide ~/code/project`. Set `D_IDE_BENCH=1` to print terminal measurements and quit.
+
+## Shortcuts
+
+| | macOS | Linux |
+|---|---|---|
+| New shell tab | Cmd+T | Ctrl+Shift+T |
+| Split right, down | Cmd+D, Shift+Cmd+D | Ctrl+Shift+E, Ctrl+Shift+O |
+| Move between splits | Cmd+Option+arrows | Ctrl+Shift+arrows |
+| Go to tab 1 to 9 | Cmd+1 to 9 | Alt+1 to 9 |
+| Previous, next tab | Shift+Cmd+[ and ] | Ctrl+PageUp, PageDown |
+| Close the file, terminal or pad | Cmd+W | Ctrl+Shift+W |
+| Scratch pad and back | Cmd+J | Ctrl+Shift+J |
+
+In the scratch pad (all but the first also work in the file editor):
+
+| | macOS | Linux |
+|---|---|---|
+| Paste into the agent | Cmd+Enter | Ctrl+Enter |
+| Select the next match | Cmd+D | Ctrl+D |
+| Add a cursor above, below | Cmd+Option+Up, Down | Ctrl+Alt+Up, Down |
+| Add a cursor anywhere | Cmd+click | Ctrl+click |
+| Select a column | Option+drag | Alt+drag |
+| Move a line | Option+Up, Down | Alt+Up, Down |
+| Duplicate a line | Shift+Option+Up, Down | Shift+Alt+Up, Down |
+| Find and replace, with regex | Cmd+F | Ctrl+F |
 
 The roadmap is in [docs/PLAN.md](docs/PLAN.md), and notes for working on the code with an agent are in [CLAUDE.md](CLAUDE.md).

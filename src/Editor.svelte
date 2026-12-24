@@ -2,15 +2,21 @@
   import { untrack } from "svelte";
   import type { Files } from "./files.svelte";
 
-  let { files }: { files: Files } = $props();
+  interface Props {
+    files: Files;
+    label?: string;
+    /** Off where there is only ever one file. */
+    tabs?: boolean;
+  }
+  let { files, label = "Editor", tabs = true }: Props = $props();
   const active = $derived(files.active);
 
   // Untracked: the editor stays when the active file changes.
   const editor = (host: HTMLElement) => untrack(() => files.attach(host));
 </script>
 
-<section aria-label="Editor">
-  <div class="tabs">
+<section aria-label={label}>
+  {#if tabs}<div class="tabs">
     {#each files.list as file (file)}
       <div class={["tab", { active: file === active }]}>
         <button
@@ -23,7 +29,7 @@
         </button>
       </div>
     {/each}
-  </div>
+  </div>{/if}
 
   {#if active?.conflict === "changed"}
     <div class="notice" role="alert">

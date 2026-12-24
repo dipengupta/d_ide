@@ -75,7 +75,7 @@
         class={["pane", { focused: several && active?.focused === pane.id }]} role="group" aria-label={pane.name}
         style:display={box ? undefined : "none"}
         style:left="{box?.x}px" style:top="{box?.y}px" style:width="{box?.width}px" style:height="{box?.height}px"
-        onfocusin={() => { if (active && box) active.focused = pane.id; }}
+        onfocusin={() => { if (box) sessions.used(pane); }}
       >
         <div class="host" {@attach run(pane)}></div>
         {#if several}

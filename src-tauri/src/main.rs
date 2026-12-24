@@ -54,6 +54,7 @@ fn main() {
             project::forget_project,
             project::open_project,
             project::list_dir,
+            project::pad_location,
             project::git_status,
             project::read_file,
             project::write_file,

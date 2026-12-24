@@ -106,7 +106,8 @@ test("shortcuts leave the terminal's own keys alone", () => {
   assert.deepEqual(press("3", "Digit3", "M", true), { do: "tab", index: 2 });
   assert.deepEqual(press("}", "BracketRight", "MS", true), { do: "cycle", by: 1 });
   assert.deepEqual(press("W", "KeyW", "CS", false), { do: "close" });
-  for (const key of "cdtw") {
+  assert.deepEqual(press("j", "KeyJ", "M", true), { do: "pad" });
+  for (const key of "cdjtw") {
     assert.equal(press(key, `Key${key.toUpperCase()}`, "C", true), undefined);
     assert.equal(press(key, `Key${key.toUpperCase()}`, "C", false), undefined);
   }

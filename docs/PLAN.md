@@ -4,7 +4,7 @@ The aim: pick a project, see its files, git state and Docker setup, write a prom
 
 ## Status
 
-Steps 1 to 3 are done, step 3 only on the `macos` branch so far. **Step 4 is next and has not been started.**
+Steps 1 to 4 are done, steps 3 and 4 only on the `macos` branch so far. **Step 5 is next and has not been started.**
 
 1. **Terminal test: done.** The question was whether terminals would lag in Linux's webview. They don't: 6 ms from key to screen, 9.5 MB of output in 0.5 s. We stay with Tauri. Electron was the fallback.
 2. **Projects and tree: done.** Picker with recents, live tree with git colours, tabs with light editing, and questions before anything unsaved is lost.
@@ -14,8 +14,12 @@ Steps 1 to 3 are done, step 3 only on the `macos` branch so far. **Step 4 is nex
    - Cmd+W closes the current file or terminal, never the window.
    - Splitting opens a shell. Shift+click on "+ Claude" or "+ Codex" opens that beside the current terminal.
    - Not tried yet: the Linux shortcuts in `src/keys.ts`.
-4. **Scratch pad: next.** Multi-cursor, select next match, column select, move/duplicate line, regex replace. Autosaves per project, outside the repository. Ctrl/Cmd+Enter pastes the text or selection into the chosen agent without submitting it.
-5. **Docker map.** Services as boxes with image, ports and live status; lines for `depends_on`, shared networks and volumes. "What it does" is inferred from image, command and labels. View-only, with environment values hidden. Some projects have several compose files, so it needs a file selector. Data comes from the installed `docker` command, so the active Docker context applies.
+4. **Scratch pad: done on the `macos` branch.** A column on the right, shown with Cmd+J. Decisions:
+   - Saved half a second after the last key, in the app's settings folder under `pads/`, one file per project folder. Moving a project leaves its pad behind.
+   - Cmd+Enter pastes into the last agent used, or the one picked in the pad, and never sends it. The text stays in the pad.
+   - A program that does not support pasting would treat each line break as Enter, so the app asks before pasting several lines into one.
+   - Column select and multiple cursors work in the file editor too.
+5. **Docker map: next.** Services as boxes with image, ports and live status; lines for `depends_on`, shared networks and volumes. "What it does" is inferred from image, command and labels. View-only, with environment values hidden. Some projects have several compose files, so it needs a file selector. Data comes from the installed `docker` command, so the active Docker context applies.
 6. **Themes and packaging.** About five themes covering interface, editor and terminal together (colours are already CSS variables in `src/app.css`; the terminal's are in `src/terminal.ts`). Linux AppImage/.deb and a macOS .dmg.
 
 **Extras, to choose from after step 6:** diff view of what the agent changed, "agent needs you" badge on tabs, saved prompt snippets, `@file` insertion from the tree, container logs, one git worktree per agent.

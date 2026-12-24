@@ -2,15 +2,15 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { bracketMatching, HighlightStyle, indentOnInput, indentUnit, LanguageDescription, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { Compartment, EditorState, type StateEffect, type Text, type TransactionSpec } from "@codemirror/state";
-import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers } from "@codemirror/view";
+import { Compartment, EditorState, type Extension, type StateEffect, type Text, type TransactionSpec } from "@codemirror/state";
+import { crosshairCursor, drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { invoke } from "@tauri-apps/api/core";
 import { choose } from "./question.svelte";
 import { difference, indentation } from "./text";
 
 type Content =
-  | { kind: "text"; text: string; crlf: boolean; version: string }
+  | { kind: "text"; text: string; crlf: boolean; version: string | null }
   | { kind: "binary" }
   | { kind: "tooLarge"; bytes: number }
   | { kind: "missing" };
@@ -41,6 +41,7 @@ const theme = EditorView.theme(
     ".cm-panels": { color: "var(--text)", backgroundColor: "var(--bar)" },
     ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--line)" },
     ".cm-textfield, .cm-button": { color: "var(--text)", background: "var(--bg)", border: "1px solid var(--line)", borderRadius: "5px" },
+    ".cm-placeholder": { color: "var(--muted)" },
     ".cm-searchMatch": { backgroundColor: "var(--match)" },
     ".cm-searchMatch-selected": { outline: "1px solid var(--accent)" },
   },
@@ -73,13 +74,24 @@ export class OpenFile {
   }
 }
 
+/** How long to wait after the last key before saving by itself. */
+const PAUSE = 500;
+
+interface Options {
+  /** Saves by itself, and starts empty when the file does not exist yet. */
+  autosave?: boolean;
+  /** In place of line numbers and the marked line. */
+  extensions?: Extension;
+}
+
 /** The files open in one project, and the single editor view showing them. */
 export class Files {
   list = $state.raw<OpenFile[]>([]);
   active = $state.raw<OpenFile | null>(null);
   private view: EditorView | undefined;
+  private pause: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private root: string) {}
+  constructor(private root: string, private options: Options = {}) {}
 
   get unsaved() {
     return this.list.filter((f) => f.dirty);
@@ -119,6 +131,32 @@ export class Files {
 
   focus() {
     this.view?.focus();
+  }
+
+  /** The selected text, or all of it when nothing is selected. */
+  text(): string {
+    const state = this.active?.notice ? undefined : this.active?.state;
+    if (!state) return "";
+    const selected = state.selection.ranges.filter((r) => !r.empty).map((r) => state.sliceDoc(r.from, r.to));
+    return selected.length ? selected.join("\n") : state.sliceDoc();
+  }
+
+  /** Saves without asking. False when something could not be saved. */
+  async saveAll(): Promise<boolean> {
+    clearTimeout(this.pause);
+    for (const file of this.unsaved) {
+      while (file.saving) await new Promise((r) => setTimeout(r, 10));
+      if (!file.dirty || (await this.save(file))) continue;
+      // Deleted meanwhile, which the first attempt found out: write it again.
+      if (file.conflict !== "deleted" || !(await this.save(file))) return false;
+    }
+    return !this.unsaved.length;
+  }
+
+  private saveSoon() {
+    if (!this.options.autosave) return;
+    clearTimeout(this.pause);
+    this.pause = setTimeout(() => void this.saveAll(), PAUSE);
   }
 
   /** False when the user decides to keep the file open. */
@@ -193,6 +231,7 @@ export class Files {
   keepMine(file: OpenFile) {
     file.version = file.diskVersion;
     file.conflict = null;
+    this.saveSoon();
     this.focus();
   }
 
@@ -206,7 +245,7 @@ export class Files {
     }
     if (file.epoch !== epoch) return file.saving ? undefined : this.check(file);
     if (content.kind === "missing") {
-      file.conflict = "deleted";
+      if (file.version !== null) file.conflict = "deleted"; // else it never existed
       return;
     }
     if (file.notice || content.kind !== "text") {
@@ -248,6 +287,7 @@ export class Files {
       file.notice = String(error);
       return;
     }
+    if (content.kind === "missing" && this.options.autosave) content = { kind: "text", text: "", crlf: false, version: null };
     file.notice =
       content.kind === "binary" ? "This isn't a text file, so it can't be shown here."
       : content.kind === "tooLarge" ? `This file is ${Math.round(content.bytes / 1024 / 1024)} MB. The limit for opening is 10 MB.`
@@ -262,9 +302,10 @@ export class Files {
         // Mixed endings: keep each \r as a character instead of tidying them away.
         content.text.includes("\r") ? EditorState.lineSeparator.of("\n") : [],
         indentUnit.of(indentation(content.text)),
-        lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(),
+        this.options.extensions ?? [lineNumbers(), highlightActiveLineGutter(), highlightActiveLine()],
+        highlightSpecialChars(), history(), drawSelection(), rectangularSelection(), crosshairCursor(),
         EditorState.allowMultipleSelections.of(true),
-        indentOnInput(), bracketMatching(), highlightActiveLine(), highlightSelectionMatches(), search(),
+        indentOnInput(), bracketMatching(), highlightSelectionMatches(), search(),
         syntaxHighlighting(highlight), theme,
         keymap.of([
           { key: "Mod-s", preventDefault: true, run: () => (void this.save(file), true) },
@@ -276,7 +317,10 @@ export class Files {
           file.state = update.state;
           if (!update.docChanged) return;
           file.dirty = !update.state.doc.eq(file.saved);
-          if (file.dirty) file.preview = false;
+          if (file.dirty) {
+            file.preview = false;
+            this.saveSoon();
+          }
         }),
       ],
     });

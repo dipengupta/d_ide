@@ -28,11 +28,11 @@
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); overflow: hidden; }
-button, input {
+button, input, select {
   font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px;
 }
 button.primary { color: #10131a; background: var(--accent); border-color: var(--accent); }
 button:hover:enabled { border-color: var(--accent); }
 button:disabled { opacity: 0.6; }
-:is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+:is(button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }

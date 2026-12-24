@@ -4,12 +4,14 @@
   import { onMount, tick } from "svelte";
   import Dialog from "./Dialog.svelte";
   import { shortcut } from "./keys";
-  import { dialog } from "./question.svelte";
+  import { choose, dialog } from "./question.svelte";
   import Editor from "./Editor.svelte";
   import { Files } from "./files.svelte";
+  import { openPad } from "./pad";
   import Picker from "./Picker.svelte";
   import { Project } from "./project.svelte";
   import Splitter from "./Splitter.svelte";
+  import ScratchPad from "./ScratchPad.svelte";
   import { Sessions } from "./sessions.svelte";
   import { isMac } from "./terminal";
   import TerminalPanel from "./TerminalPanel.svelte";
@@ -20,6 +22,7 @@
   let project = $state.raw<Project | null>(null);
   let files = $state.raw<Files | null>(null);
   let sessions = $state.raw<Sessions | null>(null);
+  let pad = $state.raw<Files | null>(null);
   let picking = $state(false);
   let problem = $state<string | null>(null);
   let ready = $state(false);
@@ -28,15 +31,19 @@
   const stored = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback;
   let treeWidth = $state(stored("treeWidth", 260));
   let editorHeight = $state(stored("editorHeight", 380));
+  let padWidth = $state(stored("padWidth", 380));
+  let padOpen = $state(localStorage.getItem("padOpen") === "true");
   let windowWidth = $state(1200);
   let windowHeight = $state(800);
   $effect(() => localStorage.setItem("treeWidth", String(treeWidth)));
   $effect(() => localStorage.setItem("editorHeight", String(editorHeight)));
+  $effect(() => localStorage.setItem("padWidth", String(padWidth)));
+  $effect(() => localStorage.setItem("padOpen", String(padOpen)));
 
   const git = $derived(project?.git);
 
   // Cmd+Q on macOS never reaches this window, so the backend has to know.
-  const unsaved = $derived(!!files?.unsaved.length);
+  const unsaved = $derived(!!files?.unsaved.length || !!pad?.unsaved.length);
   $effect(() => void invoke("set_unsaved", { unsaved }));
 
   async function mayCloseFiles(): Promise<boolean> {
@@ -46,9 +53,23 @@
     return true;
   }
 
+  async function mayClosePad(): Promise<boolean> {
+    if (!pad || (await pad.saveAll())) return true;
+    return !!(await choose("The scratch pad could not be saved", pad.active?.error ?? "It was changed in another window at the same time.", [
+      { value: "leave", label: "Leave without saving" },
+    ]));
+  }
+
   /** Terminals first: saying no there should leave the open files alone. */
   async function mayLeave(): Promise<boolean> {
-    return (!sessions || (await sessions.mayEnd())) && (await mayCloseFiles());
+    return (!sessions || (await sessions.mayEnd())) && (await mayCloseFiles()) && (await mayClosePad());
+  }
+
+  async function togglePad(open: boolean) {
+    padOpen = open;
+    await tick();
+    if (open) pad?.focus();
+    else void sessions?.focus();
   }
 
   async function openProject(path: string) {
@@ -58,10 +79,12 @@
     try {
       const next = await Project.open(path);
       const nextFiles = new Files(next.root);
+      const nextPad = await openPad(next.root, (text) => void sessions?.paste(text));
       next.onFiles = (paths) => nextFiles.changed(paths);
       project?.close();
       project = next;
       files = nextFiles;
+      pad = nextPad;
       picking = false;
       void getCurrentWindow().setTitle(`${next.name} - d_ide`).catch(() => {});
       sessions = new Sessions(next.root);
@@ -76,7 +99,8 @@
     if (picking || dialog.open || !sessions) return;
     const action = shortcut(e, isMac);
     if (!action) return;
-    const inEditor = !!document.activeElement?.closest(".files");
+    const inPad = !!document.activeElement?.closest(".pad");
+    const inEditor = inPad || !!document.activeElement?.closest(".files");
     const inTerminal = !!document.activeElement?.closest(".terminal");
     if (action.do === "split" && inEditor) return; // the editor has its own use for these keys
     if (action.do === "focus" && !inTerminal) return;
@@ -88,6 +112,10 @@
     else if (action.do === "focus") panel?.focusSide(action.side);
     else if (action.do === "tab") sessions.show(sessions.tabs[action.index]);
     else if (action.do === "cycle") sessions.cycle(action.by);
+    else if (action.do === "pad") {
+      if (inPad) void sessions.focus();
+      else void togglePad(true);
+    } else if (inPad) void togglePad(false);
     else if (files?.active && !inTerminal) void files.close(files.active);
     else void sessions.closeFocused();
   }
@@ -113,7 +141,7 @@
   });
 </script>
 
-<svelte:window bind:innerWidth={windowWidth} bind:innerHeight={windowHeight} onfocus={() => project?.refresh()} onkeydowncapture={onkeydown} />
+<svelte:window bind:innerWidth={windowWidth} bind:innerHeight={windowHeight} onfocus={() => { project?.refresh(); pad?.changed(null); }} onkeydowncapture={onkeydown} />
 
 {#if picking && ready}
   <div class="cover"><Picker {problem} onOpen={openProject} onCancel={project ? () => (picking = false) : undefined} /></div>
@@ -132,6 +160,9 @@
       <span class="count">{git.count ? `${git.count} changed` : "No changes"}</span>
     {:else if project && !project.problem}
       <span class="count">Not a git repository</span>
+    {/if}
+    {#if pad}
+      <button class="toggle" aria-pressed={padOpen} title="{padOpen ? 'Hide' : 'Show'} the scratch pad ({isMac ? '⌘J' : 'Ctrl+Shift+J'})" onclick={() => togglePad(!padOpen)}>Scratch pad</button>
     {/if}
   </header>
   <div class="body">
@@ -156,6 +187,15 @@
         {#key sessions}{#if sessions}<TerminalPanel {sessions} bind:this={panel} />{/if}{/key}
       </div>
     </div>
+    {#if padOpen && pad && sessions}
+      <Splitter
+        label="Scratch pad width" direction="vertical" min={treeWidth + 300} max={windowWidth - 240}
+        bind:value={() => windowWidth - padWidth, (left) => (padWidth = windowWidth - left)}
+      />
+      <aside class="pad" style:width="{padWidth}px">
+        {#key pad}<ScratchPad {pad} {sessions} onClose={() => togglePad(false)} />{/key}
+      </aside>
+    {/if}
   </div>
   {#if project?.problem}<footer role="status">{project.problem}</footer>{/if}
 </div>
@@ -169,10 +209,13 @@
   footer { border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
   .branch { margin-left: 6px; font-family: var(--mono); font-size: 12px; }
   .count { color: var(--muted); }
+  .toggle { margin-left: auto; }
+  .toggle[aria-pressed="true"] { background: var(--selection); }
   .body { flex: 1; min-height: 0; display: flex; }
   nav { flex: none; background: var(--bar); }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .files { flex: none; min-height: 0; }
+  .pad { flex: none; max-width: 60%; min-width: 0; }
   .terminal { flex: 1; min-height: 0; }
   .bench { height: 100%; padding: 6px 0 0 8px; overflow: hidden; }
 </style>

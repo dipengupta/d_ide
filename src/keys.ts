@@ -3,6 +3,8 @@ import type { Direction, Side } from "./layout";
 export type Action =
   | { do: "new" }
   | { do: "close" }
+  /** To the scratch pad, or back to the terminal. */
+  | { do: "pad" }
   | { do: "split"; direction: Direction }
   | { do: "focus"; side: Side }
   /** Counted from 0. */
@@ -25,6 +27,7 @@ export function shortcut(e: Keys, isMac: boolean): Action | undefined {
     if (mods === "M") {
       if (key === "t") return { do: "new" };
       if (key === "w") return { do: "close" };
+      if (key === "j") return { do: "pad" };
       if (key === "d") return { do: "split", direction: "right" };
       if (digit) return { do: "tab", index: Number(digit[1]) - 1 };
     }
@@ -39,6 +42,7 @@ export function shortcut(e: Keys, isMac: boolean): Action | undefined {
   if (mods === "CS") {
     if (key === "t") return { do: "new" };
     if (key === "w") return { do: "close" };
+    if (key === "j") return { do: "pad" };
     if (key === "e") return { do: "split", direction: "right" };
     if (key === "o") return { do: "split", direction: "down" };
     if (ARROWS[e.key]) return { do: "focus", side: ARROWS[e.key] };

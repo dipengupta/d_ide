@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { tick } from "svelte";
 import { addBeside, panesOf, withShare, without, type Direction, type Layout } from "./layout";
 import { choose } from "./question.svelte";
-import { TerminalSession } from "./terminal";
+import { isMac, TerminalSession } from "./terminal";
 
 export const KINDS = ["Shell", "Claude", "Codex"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -42,11 +42,56 @@ export class Sessions {
   panes = $state.raw<Pane[]>([]);
   tabs = $state.raw<Tab[]>([]);
   active = $state.raw<Tab | null>(null);
+  /** Where the scratch pad pastes: the last agent used, unless another was picked. */
+  private aim = $state(0);
 
   constructor(private root: string) {}
 
   panesIn(tab: Tab): Pane[] {
     return panesOf(tab.layout).map((id) => this.panes.find((p) => p.id === id)!);
+  }
+
+  get target(): Pane | undefined {
+    const open = this.panes.filter((p) => !p.ended);
+    return open.find((p) => p.id === this.aim) ?? open.findLast((p) => p.kind !== "Shell");
+  }
+
+  aimAt(pane: number) {
+    this.aim = pane;
+  }
+
+  /** The keyboard moved to this pane. */
+  used(pane: Pane) {
+    if (this.active) this.active.focused = pane.id;
+    if (pane.kind !== "Shell") this.aim = pane.id;
+  }
+
+  /** Puts text into the target's prompt and leaves sending it to the user. */
+  async paste(text: string) {
+    const clean = text.replaceAll("\x1b", "").replace(/\n+$/, "");
+    if (!clean.trim()) return;
+    const pane = this.target;
+    if (!pane) {
+      const start = await choose<Kind>("No agent is running", `Start one, then press ${isMac ? "⌘↵" : "Ctrl+Enter"} again when it is ready.`, [
+        { value: "Claude", label: "Start Claude" },
+        { value: "Codex", label: "Start Codex" },
+      ]);
+      if (start) this.open(start);
+      return;
+    }
+    // Programs that understand pasting say so. To others, a line break is Enter.
+    if (clean.includes("\n") && !pane.session?.term.modes.bracketedPasteMode) {
+      const answer = await choose(`Paste several lines into ${pane.name}?`, "It isn't ready to take them as one text, so each line would be sent by itself.", [
+        { value: "paste", label: "Paste anyway" },
+      ]);
+      if (!answer) return;
+    }
+    const tab = this.tabs.find((t) => panesOf(t.layout).includes(pane.id));
+    if (!tab || pane.ended) return; // closed while the question was open
+    tab.focused = pane.id;
+    this.active = tab;
+    pane.session?.term.paste(clean);
+    await this.focus();
   }
 
   /** In a new tab, or next to the current terminal when a direction is given. */

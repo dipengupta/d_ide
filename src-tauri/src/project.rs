@@ -3,6 +3,7 @@ use std::sync::Mutex;
 
 use dide_core::files::{self, Entry, FileContent, SaveResult};
 use dide_core::git::{self, Status};
+use dide_core::pads;
 use dide_core::projects::{Recent, Recents};
 use dide_core::watch::{Changes, ProjectWatcher};
 use tauri::ipc::Channel;
@@ -11,6 +12,7 @@ use tauri::State;
 pub struct Projects {
     recents: Mutex<Recents>,
     watcher: Mutex<Option<ProjectWatcher>>,
+    pads: PathBuf,
 }
 
 impl Projects {
@@ -18,6 +20,7 @@ impl Projects {
         Projects {
             recents: Mutex::new(Recents::new(config_dir.join("projects.json"))),
             watcher: Mutex::default(),
+            pads: config_dir.join("pads"),
         }
     }
 }
@@ -85,6 +88,21 @@ pub fn list_dir(projects: State<Projects>, root: String, dir: String) -> Answer<
         watcher.watch_dir(&dir);
     }
     files::list_dir(Path::new(&root), &dir).map_err(text)
+}
+
+/// Read and saved with [`read_file`] and [`write_file`]. It need not exist yet.
+#[derive(serde::Serialize)]
+pub struct Pad {
+    root: String,
+    path: String,
+}
+
+#[tauri::command]
+pub fn pad_location(projects: State<Projects>, project: String) -> Pad {
+    Pad {
+        root: projects.pads.to_string_lossy().into_owned(),
+        path: pads::file_name(&project),
+    }
 }
 
 #[tauri::command(async)]
