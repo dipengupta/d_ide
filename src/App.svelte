@@ -3,25 +3,27 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount, tick } from "svelte";
   import Dialog from "./Dialog.svelte";
-  import { choose } from "./question.svelte";
+  import { shortcut } from "./keys";
+  import { dialog } from "./question.svelte";
   import Editor from "./Editor.svelte";
   import { Files } from "./files.svelte";
   import Picker from "./Picker.svelte";
   import { Project } from "./project.svelte";
   import Splitter from "./Splitter.svelte";
-  import { TerminalSession } from "./terminal";
+  import { Sessions } from "./sessions.svelte";
+  import { isMac } from "./terminal";
+  import TerminalPanel from "./TerminalPanel.svelte";
   import Tree from "./Tree.svelte";
 
-  let host = $state<HTMLDivElement>();
+  let host = $state<HTMLDivElement>(); // only for measuring
+  let panel = $state<TerminalPanel>();
   let project = $state.raw<Project | null>(null);
   let files = $state.raw<Files | null>(null);
+  let sessions = $state.raw<Sessions | null>(null);
   let picking = $state(false);
   let problem = $state<string | null>(null);
-  let status = $state("");
   let ready = $state(false);
-
-  let session: TerminalSession | undefined;
-  let agent = $state<string | null>(null); // the agent running now, if any
+  let bench = $state(false);
 
   const stored = (key: string, fallback: number) => Number(localStorage.getItem(key)) || fallback;
   let treeWidth = $state(stored("treeWidth", 260));
@@ -37,13 +39,6 @@
   const unsaved = $derived(!!files?.unsaved.length);
   $effect(() => void invoke("set_unsaved", { unsaved }));
 
-  async function mayEndAgent(): Promise<boolean> {
-    if (!agent) return true;
-    return !!(await choose(`End the ${agent} session?`, `${agent} is running in the terminal, and this closes it.`, [
-      { value: "end", label: "End session" },
-    ]));
-  }
-
   async function mayCloseFiles(): Promise<boolean> {
     for (const file of files?.unsaved ?? []) {
       if (!(await files!.close(file))) return false;
@@ -51,9 +46,14 @@
     return true;
   }
 
+  /** Terminals first: saying no there should leave the open files alone. */
+  async function mayLeave(): Promise<boolean> {
+    return (!sessions || (await sessions.mayEnd())) && (await mayCloseFiles());
+  }
+
   async function openProject(path: string) {
     if (path === project?.root) return void (picking = false);
-    if (!(await mayEndAgent()) || !(await mayCloseFiles())) return;
+    if (!(await mayLeave())) return;
     problem = null;
     try {
       const next = await Project.open(path);
@@ -64,50 +64,44 @@
       files = nextFiles;
       picking = false;
       void getCurrentWindow().setTitle(`${next.name} - d_ide`).catch(() => {});
-      await startTerminal("Shell");
+      sessions = new Sessions(next.root);
+      sessions.open("Shell");
     } catch (error) {
       problem = String(error);
       picking = true;
     }
   }
 
-  async function startTerminal(name: string, command?: string) {
-    if (!project || !host) return;
-    session?.dispose();
-    agent = command ? name : null;
-    status = "";
-    const next = new TerminalSession(host, {
-      cwd: project.root,
-      command,
-      renderer: "webgl",
-      onExit: (code) => {
-        agent = null;
-        status = `${name} ended${code ? ` (exit code ${code})` : ""}`;
-      },
-    });
-    session = next;
-    await tick(); // the picker may still cover the terminal
-    next.term.focus();
-    try {
-      await next.start();
-    } catch (error) {
-      agent = null;
-      status = String(error);
-    }
-  }
-
-  async function replaceTerminal(name: string, command?: string) {
-    if (await mayEndAgent()) await startTerminal(name, command);
+  function onkeydown(e: KeyboardEvent) {
+    if (picking || dialog.open || !sessions) return;
+    const action = shortcut(e, isMac);
+    if (!action) return;
+    const inEditor = !!document.activeElement?.closest(".files");
+    const inTerminal = !!document.activeElement?.closest(".terminal");
+    if (action.do === "split" && inEditor) return; // the editor has its own use for these keys
+    if (action.do === "focus" && !inTerminal) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat && action.do !== "cycle") return;
+    if (action.do === "new") sessions.open("Shell");
+    else if (action.do === "split") sessions.open("Shell", action.direction);
+    else if (action.do === "focus") panel?.focusSide(action.side);
+    else if (action.do === "tab") sessions.show(sessions.tabs[action.index]);
+    else if (action.do === "cycle") sessions.cycle(action.by);
+    else if (files?.active && !inTerminal) void files.close(files.active);
+    else void sessions.closeFocused();
   }
 
   onMount(() => {
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
-      if (!(await mayCloseFiles())) event.preventDefault();
+      if (!(await mayLeave())) event.preventDefault();
     });
     void (async () => {
       const startup = await invoke<{ project: string | null; bench: boolean }>("startup");
       ready = true;
-      if (startup.bench) {
+      bench = startup.bench;
+      if (bench) {
+        await tick();
         const { measure } = await import("./bench");
         const lines: string[] = [];
         await measure(host!, startup.project ?? "/", (line) => lines.push(line));
@@ -119,13 +113,13 @@
   });
 </script>
 
-<svelte:window bind:innerWidth={windowWidth} bind:innerHeight={windowHeight} onfocus={() => project?.refresh()} />
+<svelte:window bind:innerWidth={windowWidth} bind:innerHeight={windowHeight} onfocus={() => project?.refresh()} onkeydowncapture={onkeydown} />
 
 {#if picking && ready}
   <div class="cover"><Picker {problem} onOpen={openProject} onCancel={project ? () => (picking = false) : undefined} /></div>
 {/if}
 
-<!-- Hidden and not removed while picking, so the terminal keeps running. -->
+<!-- Hidden and not removed while picking, so the terminals keep running. -->
 <div class="app" inert={picking}>
   <header>
     <button onclick={() => (picking = true)} title="Switch project">{project?.name ?? "Open a project"} ▾</button>
@@ -139,10 +133,6 @@
     {:else if project && !project.problem}
       <span class="count">Not a git repository</span>
     {/if}
-    <span class="space"></span>
-    <button onclick={() => replaceTerminal("Shell")}>Shell</button>
-    <button onclick={() => replaceTerminal("Claude", "claude")}>Claude</button>
-    <button onclick={() => replaceTerminal("Codex", "codex")}>Codex</button>
   </header>
   <div class="body">
     {#if project && files}
@@ -161,10 +151,13 @@
         </div>
         <Splitter label="Editor height" direction="horizontal" bind:value={editorHeight} min={120} max={windowHeight - 200} />
       {/if}
-      <div class="terminal" bind:this={host}></div>
+      <div class="terminal">
+        {#if bench}<div class="bench" bind:this={host}></div>{/if}
+        {#key sessions}{#if sessions}<TerminalPanel {sessions} bind:this={panel} />{/if}{/key}
+      </div>
     </div>
   </div>
-  {#if status || project?.problem}<footer role="status">{[status, project?.problem].filter(Boolean).join(" · ")}</footer>{/if}
+  {#if project?.problem}<footer role="status">{project.problem}</footer>{/if}
 </div>
 <Dialog />
 
@@ -176,10 +169,10 @@
   footer { border-top: 1px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
   .branch { margin-left: 6px; font-family: var(--mono); font-size: 12px; }
   .count { color: var(--muted); }
-  .space { flex: 1; }
   .body { flex: 1; min-height: 0; display: flex; }
   nav { flex: none; background: var(--bar); }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .files { flex: none; min-height: 0; }
-  .terminal { flex: 1; min-height: 0; padding: 6px 0 0 8px; overflow: hidden; }
+  .terminal { flex: 1; min-height: 0; }
+  .bench { height: 100%; padding: 6px 0 0 8px; overflow: hidden; }
 </style>

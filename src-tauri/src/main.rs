@@ -62,6 +62,7 @@ fn main() {
             terminal::term_ack,
             terminal::term_resize,
             terminal::term_close,
+            terminal::term_busy,
         ])
         .build(tauri::generate_context!())
         .expect("could not start d_ide")

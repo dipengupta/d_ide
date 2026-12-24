@@ -17,6 +17,15 @@ impl Terminals {
         self.open.lock().unwrap().get(&id).cloned()
     }
 
+    /// Terminals where closing would stop something.
+    pub fn busy(&self) -> Vec<u32> {
+        let open = self.open.lock().unwrap();
+        open.iter()
+            .filter(|(_, pty)| pty.is_busy())
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
     pub fn close_all(&self) {
         self.open.lock().unwrap().clear();
     }
@@ -77,4 +86,9 @@ pub fn term_resize(terminals: State<Terminals>, id: u32, cols: u16, rows: u16) {
 #[tauri::command]
 pub fn term_close(terminals: State<Terminals>, id: u32) {
     terminals.open.lock().unwrap().remove(&id);
+}
+
+#[tauri::command]
+pub fn term_busy(terminals: State<Terminals>) -> Vec<u32> {
+    terminals.busy()
 }

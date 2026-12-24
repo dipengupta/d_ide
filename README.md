@@ -1,6 +1,6 @@
 # d_ide
 
-A light, agent-first IDE for Linux and macOS. Early work in progress: so far it has a project picker, a file tree with git colours, light file editing and one terminal for a shell, Claude Code or Codex.
+A light, agent-first IDE for Linux and macOS. Early work in progress: so far it has a project picker, a file tree with git colours, light file editing, and terminals in tabs and splits for shells, Claude Code and Codex.
 
 ## Set up
 

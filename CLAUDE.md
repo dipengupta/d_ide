@@ -27,17 +27,19 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 
 - `crates/core`: everything that does not need a window, with its tests. `pty.rs` terminals, `git.rs` status, `files.rs` listing/reading/saving, `watch.rs` file watching, `projects.rs` recent projects.
 - `src-tauri`: thin commands over the core crate. New permissions go in `capabilities/default.json`.
-- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `terminal.ts` xterm.js sessions, `question.svelte.ts` in-app questions (shown by `Dialog.svelte`), `git.ts` and `text.ts` plain logic with tests, `bench.ts` measurements.
+- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `terminal.ts` one xterm.js terminal, `sessions.svelte.ts` the tabs, splits and agents (shown by `TerminalPanel.svelte`), `layout.ts` how a tab is split, `keys.ts` shortcuts, `question.svelte.ts` in-app questions (shown by `Dialog.svelte`), `git.ts` and `text.ts` plain logic (tested in `logic.test.ts`, with `layout.ts` and `keys.ts`), `bench.ts` measurements.
 
 ## Things that are easy to break
 
 - **Terminal output** is limited to a few undrawn batches (`MAX_UNDRAWN`). Sending to the webview returns at once, so without the limit every few bytes becomes a message and heavy output freezes the window. The interface must acknowledge every batch.
 - **Terminal commands stay synchronous** in `src-tauri/src/terminal.rs`: that keeps keystrokes in order.
 - **Saving** passes the version the edit started from. If the disk differs, nothing is written and the user is asked. Never bypass this: agents edit the same files.
-- **Quitting on macOS** does not close the window first. `quit.rs` turns it into a normal close when the interface has reported unsaved edits (`set_unsaved`), so anything else worth asking about has to be reported too.
+- **Quitting on macOS** does not close the window first. `quit.rs` turns it into a normal close when there are unsaved edits (reported with `set_unsaved`) or busy terminals. Anything else worth asking about has to be added there too.
 - **File names** must differ by more than case: macOS treats `Dialog.svelte` and `dialog.svelte.ts` imports as the same file.
 - **Git** runs with `--no-optional-locks`, so it cannot disturb an agent's own git commands or trigger the file watcher.
 - **Shells** start as login + interactive so that PATH and aliases load. Aliases also apply to scripted commands: a `cp` or `rm` aliased to `-i` will wait for an answer.
+- **Panes** are drawn as one flat list placed by `arrange`. Never move a terminal to another parent in the page: that would restart it.
+- **Hidden terminals** give up their WebGL context, because the webview only allows a few. They keep reading output.
 - **WebGL** is the default for drawing terminals, with DOM as the fallback. In a full-screen repaint on Linux it managed 44 fps against 4 for DOM.
 
 ## Checking the interface

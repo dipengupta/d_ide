@@ -17,13 +17,15 @@ export interface TerminalOptions {
   onExit?: (code: number) => void;
 }
 
-const isMac = navigator.userAgent.includes("Mac");
+export const isMac = navigator.userAgent.includes("Mac");
 
 /** An xterm.js view connected to a process in the Rust backend. */
 export class TerminalSession {
   readonly term: Terminal;
   renderer: Renderer = "dom";
-  private id: number | undefined;
+  /** The backend's number for it, once started. */
+  id: number | undefined;
+  private webgl: WebglAddon | undefined;
   private closed = false;
   private fit = new FitAddon();
   private observer: ResizeObserver;
@@ -57,15 +59,26 @@ export class TerminalSession {
     this.observer.observe(host);
   }
 
+  /** While hidden, output is still read but nothing is drawn. */
+  setVisible(visible: boolean) {
+    if (this.closed || this.opts.renderer !== "webgl" || visible === !!this.webgl) return;
+    if (visible) this.useWebgl();
+    else this.dropWebgl();
+  }
+
+  private dropWebgl() {
+    this.webgl?.dispose();
+    this.webgl = undefined;
+    this.renderer = "dom";
+  }
+
   /** Falls back to plain DOM drawing if WebGL is missing or its context is lost. */
   private useWebgl() {
     try {
       const addon = new WebglAddon();
-      addon.onContextLoss(() => {
-        addon.dispose();
-        this.renderer = "dom";
-      });
+      addon.onContextLoss(() => this.dropWebgl());
       this.term.loadAddon(addon);
+      this.webgl = addon;
       this.renderer = "webgl";
     } catch (error) {
       console.warn("WebGL is unavailable, using the DOM renderer", error);

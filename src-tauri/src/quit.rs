@@ -1,5 +1,6 @@
 //! Cmd+Q, Quit in the Dock and logging out end a macOS app without closing its
-//! window first, so the question about unsaved edits would never be asked.
+//! window first, so the questions about unsaved edits and running agents would
+//! never be asked.
 //! macOS asks the app's delegate before quitting, but tao doesn't answer, so
 //! the answer is added here.
 
@@ -27,6 +28,8 @@ mod macos {
     use objc2::{sel, MainThreadMarker};
     use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
     use tauri::{AppHandle, Manager};
+
+    use crate::terminal::Terminals;
 
     static APP: OnceLock<AppHandle> = OnceLock::new();
 
@@ -73,8 +76,11 @@ mod macos {
     ) -> NSApplicationTerminateReply {
         let window = APP.get().and_then(|app| app.get_webview_window("main"));
         match window {
-            // Closing asks about each file, and the app ends with its last window.
-            Some(window) if super::UNSAVED.load(Ordering::SeqCst) => {
+            // Closing asks what to do, and the app ends with its last window.
+            Some(window)
+                if super::UNSAVED.load(Ordering::SeqCst)
+                    || !window.state::<Terminals>().busy().is_empty() =>
+            {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
                 match window.close() {

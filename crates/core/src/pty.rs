@@ -3,6 +3,7 @@
 
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -53,6 +54,10 @@ pub struct Pty {
     master: Mutex<Box<dyn MasterPty + Send>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     flow: Arc<Flow>,
+    process: Option<u32>,
+    /// Started for one command, such as an agent, and not as a shell.
+    single: bool,
+    exited: Arc<AtomicBool>,
 }
 
 pub fn default_shell() -> String {
@@ -107,6 +112,8 @@ impl Pty {
         drop(pair.slave);
 
         let killer = child.clone_killer();
+        let process = child.process_id();
+        let exited = Arc::new(AtomicBool::new(false));
         let mut reader = pair.master.try_clone_reader()?;
         let mut writer = pair.master.take_writer()?;
         let flow = Arc::new(Flow::default());
@@ -174,8 +181,10 @@ impl Pty {
         });
 
         let f = flow.clone();
+        let ended = exited.clone();
         thread::spawn(move || {
             let code = child.wait().map(|s| s.exit_code()).unwrap_or(1);
+            ended.store(true, Ordering::SeqCst);
             // A background process may keep the terminal open after the shell
             // has gone, so wait for remaining output only briefly.
             let s = f.state.lock().unwrap();
@@ -192,6 +201,9 @@ impl Pty {
             master: Mutex::new(pair.master),
             killer: Mutex::new(killer),
             flow,
+            process,
+            single: opts.command.is_some(),
+            exited,
         })
     }
 
@@ -210,6 +222,16 @@ impl Pty {
 
     pub fn resize(&self, cols: u16, rows: u16) -> Result<()> {
         self.master.lock().unwrap().resize(size(cols, rows))
+    }
+
+    /// Whether closing would stop something: the command it was started for,
+    /// or whatever is running in the foreground of a shell.
+    pub fn is_busy(&self) -> bool {
+        if self.exited.load(Ordering::SeqCst) {
+            return false;
+        }
+        let foreground = self.master.lock().unwrap().process_group_leader();
+        self.single || foreground.is_some_and(|group| u32::try_from(group).ok() != self.process)
     }
 
     pub fn kill(&self) {
@@ -348,6 +370,43 @@ mod tests {
             String::from_utf8(all).unwrap().contains(&expected),
             "output lost or reordered"
         );
+    }
+
+    #[test]
+    fn a_command_is_busy_until_it_ends() {
+        let s = start("read line");
+        assert!(s.pty.is_busy());
+        s.pty.write("\r").unwrap();
+        s.exit.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(!s.pty.is_busy());
+    }
+
+    #[test]
+    fn a_shell_is_busy_while_something_runs_in_it() {
+        let wait_until = |pty: &Pty, busy: bool| {
+            let end = Instant::now() + Duration::from_secs(5);
+            while pty.is_busy() != busy {
+                assert!(Instant::now() < end, "still {}", !busy);
+                thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let pty = Pty::spawn(
+            PtyOptions {
+                cwd: std::env::temp_dir(),
+                shell: "/bin/sh".into(),
+                command: None,
+                cols: 80,
+                rows: 24,
+            },
+            |_| {},
+            |_| {},
+        )
+        .unwrap();
+        wait_until(&pty, false);
+        pty.write("sleep 30\r").unwrap();
+        wait_until(&pty, true);
+        pty.write("\x03").unwrap();
+        wait_until(&pty, false);
     }
 
     #[test]
