@@ -17,7 +17,7 @@
   import ScratchPad from "./ScratchPad.svelte";
   import { Sessions } from "./sessions.svelte";
   import { isMac } from "./terminal";
-  import { setTheme, SYSTEM, theme } from "./theme.svelte";
+  import { setTheme, theme } from "./theme.svelte";
   import { THEMES } from "./themes";
   import TerminalPanel from "./TerminalPanel.svelte";
   import Tree from "./Tree.svelte";
@@ -85,7 +85,7 @@
   async function togglePad(open: boolean) {
     padOpen = open;
     await tick();
-    if (open) pad?.focus();
+    if (open) void pad?.focus();
     else void sessions?.focus();
   }
 
@@ -141,12 +141,14 @@
     const inTerminal = !!document.activeElement?.closest(".terminal");
     if (action.do === "split" && inEditor) return; // the editor has its own use for these keys
     if (action.do === "focus" && !inTerminal) return;
+    if (action.do === "read" && (inTerminal || inPad || !files?.readable)) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat && action.do !== "cycle") return;
     if (action.do === "close") return closeCurrent();
     if (action.do !== "pad" || inPad) mapOpen = false; // it covers the terminals these act on
-    if (action.do === "new") sessions.open("Shell");
+    if (action.do === "read") files?.toggleReading();
+    else if (action.do === "new") sessions.open("Shell");
     else if (action.do === "split") sessions.open("Shell", action.direction);
     else if (action.do === "focus") panel?.focusSide(action.side);
     else if (action.do === "tab") sessions.show(sessions.tabs[action.index]);
@@ -198,9 +200,8 @@
       <span class="count">Not a git repository</span>
     {/if}
     <span class="space"></span>
-    <select aria-label="Theme" title="Colours" bind:value={() => theme.choice, setTheme}>
+    <select aria-label="Theme" title="Colours" bind:value={() => theme.current.name, setTheme}>
       {#each THEMES as { name }}<option>{name}</option>{/each}
-      <option value={SYSTEM}>Like the system</option>
     </select>
     {#if docker?.files.length}
       <button class="toggle" aria-pressed={mapOpen} title="{mapOpen ? 'Hide' : 'Show'} the map of Docker services" onclick={() => (mapOpen ? closeMap() : (mapOpen = true))}>Docker</button>

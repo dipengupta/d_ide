@@ -6,6 +6,8 @@ import { Compartment, EditorState, type Extension, type StateEffect, type Text, 
 import { crosshairCursor, drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { invoke } from "@tauri-apps/api/core";
+import { tick } from "svelte";
+import { isMarkdown } from "./markdown";
 import { choose } from "./question.svelte";
 import { difference, indentation } from "./text";
 
@@ -15,7 +17,7 @@ type Content =
   | { kind: "tooLarge"; bytes: number }
   | { kind: "missing" };
 
-const highlight = HighlightStyle.define([
+export const highlight = HighlightStyle.define([
   { tag: [t.keyword, t.modifier, t.operatorKeyword], color: "var(--code-keyword)" },
   { tag: [t.string, t.special(t.string), t.regexp], color: "var(--code-string)" },
   { tag: [t.comment, t.meta], color: "var(--code-comment)" },
@@ -59,8 +61,10 @@ export class OpenFile {
   /** The disk no longer matches what is being edited. */
   conflict = $state<"changed" | "deleted" | null>(null);
 
-  state!: EditorState;
+  state: EditorState = $state.raw()!;
   scroll: StateEffect<unknown> | undefined;
+  /** How far down its formatted page is scrolled. */
+  pageTop = 0;
   saved!: Text;
   version: string | null = null;
   diskVersion: string | null = null;
@@ -88,13 +92,28 @@ interface Options {
 export class Files {
   list = $state.raw<OpenFile[]>([]);
   active = $state.raw<OpenFile | null>(null);
+  /** Shows Markdown files formatted. Stays on for the next ones too. */
+  reading = $state(localStorage.getItem("reading") === "true");
+  /** The element with the formatted page, while there is one. */
+  page: HTMLElement | undefined;
   private view: EditorView | undefined;
   private pause: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private root: string, private options: Options = {}) {}
+  constructor(readonly root: string, private options: Options = {}) {}
 
   get unsaved() {
     return this.list.filter((f) => f.dirty);
+  }
+
+  /** Whether the current file can be shown formatted. */
+  get readable() {
+    return !this.options.autosave && !!this.active && !this.active.notice && isMarkdown(this.active.name);
+  }
+
+  toggleReading() {
+    this.reading = !this.reading;
+    localStorage.setItem("reading", String(this.reading));
+    void this.focus();
   }
 
   attach(host: HTMLElement) {
@@ -129,8 +148,10 @@ export class Files {
     this.display(file);
   }
 
-  focus() {
-    this.view?.focus();
+  async focus() {
+    await tick(); // the page may only just be appearing or going away
+    if (this.reading && this.readable) this.page?.focus();
+    else this.view?.focus();
   }
 
   /** The selected text, or all of it when nothing is selected. */
@@ -232,7 +253,7 @@ export class Files {
     file.version = file.diskVersion;
     file.conflict = null;
     this.saveSoon();
-    this.focus();
+    void this.focus();
   }
 
   private async check(file: OpenFile): Promise<void> {

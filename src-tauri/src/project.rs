@@ -117,6 +117,13 @@ pub fn read_file(root: String, path: String) -> Answer<FileContent> {
 }
 
 #[tauri::command(async)]
+pub fn read_picture(root: String, path: String) -> Answer<tauri::ipc::Response> {
+    files::read_picture(Path::new(&root), &path)
+        .map(tauri::ipc::Response::new)
+        .map_err(text)
+}
+
+#[tauri::command(async)]
 pub fn write_file(
     root: String,
     path: String,

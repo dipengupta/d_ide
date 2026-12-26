@@ -5,6 +5,8 @@ export type Action =
   | { do: "close" }
   /** To the scratch pad, or back to the terminal. */
   | { do: "pad" }
+  /** Markdown as text or formatted. */
+  | { do: "read" }
   | { do: "split"; direction: Direction }
   | { do: "focus"; side: Side }
   /** Counted from 0. */
@@ -32,6 +34,7 @@ export function shortcut(e: Keys, isMac: boolean): Action | undefined {
       if (digit) return { do: "tab", index: Number(digit[1]) - 1 };
     }
     if (mods === "MS") {
+      if (key === "v") return { do: "read" };
       if (key === "d") return { do: "split", direction: "down" };
       if (e.code === "BracketLeft") return { do: "cycle", by: -1 };
       if (e.code === "BracketRight") return { do: "cycle", by: 1 };
@@ -43,6 +46,7 @@ export function shortcut(e: Keys, isMac: boolean): Action | undefined {
     if (key === "t") return { do: "new" };
     if (key === "w") return { do: "close" };
     if (key === "j") return { do: "pad" };
+    if (key === "m") return { do: "read" };
     if (key === "e") return { do: "split", direction: "right" };
     if (key === "o") return { do: "split", direction: "down" };
     if (ARROWS[e.key]) return { do: "focus", side: ARROWS[e.key] };

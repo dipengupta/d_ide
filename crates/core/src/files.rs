@@ -121,6 +121,16 @@ pub fn read_file(root: &Path, relative: &str) -> Result<FileContent> {
     })
 }
 
+/// The bytes of a picture that a Markdown file shows.
+pub fn read_picture(root: &Path, relative: &str) -> Result<Vec<u8>> {
+    let path = resolve(root, relative)?;
+    let meta = fs::metadata(&path).with_context(|| format!("could not open {relative}"))?;
+    if !meta.is_file() || meta.len() > MAX_FILE {
+        bail!("{relative} cannot be shown");
+    }
+    fs::read(&path).with_context(|| format!("could not read {relative}"))
+}
+
 /// `expected` is the version the edit started from, or `None` for a file that
 /// should not exist. Writes in place, which keeps permissions and links.
 pub fn write_file(
@@ -191,6 +201,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         for path in ["../x", "a/../../x", "/etc/passwd"] {
             assert!(read_file(d.path(), path).is_err(), "{path}");
+            assert!(read_picture(d.path(), path).is_err(), "{path}");
         }
     }
 
@@ -269,5 +280,9 @@ mod tests {
             FileContent::TooLarge { .. }
         ));
         assert_eq!(read_file(d.path(), "gone").unwrap(), FileContent::Missing);
+        assert_eq!(read_picture(d.path(), "bin").unwrap(), [1, 0, 2]);
+        for not_shown in ["big", "gone", ""] {
+            assert!(read_picture(d.path(), not_shown).is_err(), "{not_shown}");
+        }
     }
 }

@@ -26,10 +26,17 @@ All six steps are done on the `macos` branch. `main`, the Linux version, has ste
    - Live status is asked for every 3 seconds while the map is open.
    - Tried on a real project with ten services and a running Docker: the map shows in about 0.3 s, and none of its secrets reached the interface.
 6. **Themes and packaging: done for macOS on the `macos` branch.** Decisions:
-   - Midnight, Mocha and Ember are dark, Daylight and Paper are light, and "Like the system" switches between Midnight and Daylight. A test keeps all text at a contrast of 4.5 or more.
-   - Light themes also darken the colours that programs in the terminal choose themselves, which are often meant for a dark background.
+   - Three themes: Light, Dim (in between) and Dark. There were five and a "Like the system" choice at first; the owner asked for fewer. A test keeps all text at a contrast of 4.5 or more.
+   - The light theme also darkens the colours that programs in the terminal choose themselves, which are often meant for a dark background.
    - The macOS `.dmg` is for Apple silicon and is not signed with an Apple developer account, so another Mac refuses it until it is allowed in System Settings.
    - Not tried yet: the Linux `.deb` and AppImage, which are configured but were never built.
+
+**Extras done on the `macos` branch:**
+
+- **Markdown preview.** The "Preview" button beside the file tabs, or Shift+Cmd+V, shows a Markdown file formatted, in place of its text. The choice stays on for the next Markdown files and follows changes made by agents. Decisions:
+  - Files may contain HTML, so the result is cleaned with DOMPurify: no scripts, styles or forms.
+  - Pictures from the web are not loaded and show as a link or their description. Loading them would tell their server that the file was opened, and could leak text an agent was tricked into writing into the address.
+  - Mermaid diagrams and formulas show as code.
 
 **Extras, to choose from after step 6:** diff view of what the agent changed, "agent needs you" badge on tabs, saved prompt snippets, `@file` insertion from the tree, container logs, one git worktree per agent.
 

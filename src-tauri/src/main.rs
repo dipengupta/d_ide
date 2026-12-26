@@ -62,6 +62,7 @@ fn main() {
             project::pad_location,
             project::git_status,
             project::read_file,
+            project::read_picture,
             project::write_file,
             project::compose_files,
             project::compose_project,

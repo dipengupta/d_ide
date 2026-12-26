@@ -1,6 +1,6 @@
 # d_ide
 
-A light, agent-first IDE for Linux and macOS. Early work in progress: so far it has a project picker, a file tree with git colours, light file editing, terminals in tabs and splits for shells, Claude Code and Codex, a scratch pad for writing prompts, and a map of the project's Docker services.
+A light, agent-first IDE for Linux and macOS. Early work in progress: so far it has a project picker, a file tree with git colours, light file editing with a Markdown preview, terminals in tabs and splits for shells, Claude Code and Codex, a scratch pad for writing prompts, and a map of the project's Docker services.
 
 ## Install on macOS
 
@@ -43,6 +43,7 @@ Pass a folder to open it: `target/release/d_ide ~/code/project`. Set `D_IDE_BENC
 | Previous, next tab | Shift+Cmd+[ and ] | Ctrl+PageUp, PageDown |
 | Close the file, terminal or pad | Cmd+W | Ctrl+Shift+W |
 | Scratch pad and back | Cmd+J | Ctrl+Shift+J |
+| Markdown as text or formatted | Shift+Cmd+V | Ctrl+Shift+M |
 
 The "Docker" button shows the services of a compose file, how they connect and whether they run. It needs the `docker` command and never changes anything.
 

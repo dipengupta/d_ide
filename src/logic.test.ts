@@ -4,6 +4,7 @@ import { GitIndex, type Kind } from "./git.ts";
 import { around, draw, shared, type Part } from "./graph.ts";
 import { shortcut } from "./keys.ts";
 import { addBeside, arrange, neighbour, panesOf, withShare, without, type Layout } from "./layout.ts";
+import { frontMatter, headingNames, target } from "./markdown.ts";
 import { summary } from "./status.ts";
 import { terminalColours, THEMES, variables } from "./themes.ts";
 import { difference, indentation } from "./text.ts";
@@ -163,6 +164,36 @@ test("one line for all containers of a service", () => {
   assert.equal(of(["exited", "Exited (0) 1 hour ago"]), "off: Exited");
   assert.equal(of(["exited", "Exited (143) 1 hour ago"]), "off: Exited");
   assert.equal(of(["exited", "Exited (1) 1 hour ago"]), "bad: Failed (exit code 1)");
+});
+
+test("links in Markdown lead where GitHub would take them", () => {
+  const from = (link: string) => {
+    const to = target(link, "docs/guide/start.md");
+    return to && Object.values(to).join(" ");
+  };
+  assert.equal(from("more.md"), "file docs/guide/more.md");
+  assert.equal(from("./a%20b.md#part"), "file docs/guide/a b.md");
+  assert.equal(from("../../README.md"), "file README.md");
+  assert.equal(from("/src/main.ts"), "file src/main.ts");
+  assert.equal(from("100%.md"), "file docs/guide/100%.md");
+  assert.equal(from("../../../secret"), undefined);
+  assert.equal(from("..%2F..%2F..%2Fsecret"), undefined);
+  assert.equal(from("#set-up"), "heading set-up");
+  assert.equal(from("https://example.com/a?b#c"), "web https://example.com/a?b#c");
+  assert.equal(from("//example.com"), "web https://example.com");
+  assert.equal(from("file:///etc/passwd"), undefined);
+  assert.equal(from("javascript:alert(1)"), undefined);
+});
+
+test("headings get the names GitHub gives them", () => {
+  assert.deepEqual(headingNames(["Set up", "What's new? (v2)", "Set up", "Über & co_1"]), ["set-up", "whats-new-v2", "set-up-1", "über--co_1"]);
+});
+
+test("settings at the top of a Markdown file are kept apart", () => {
+  assert.deepEqual(frontMatter("---\nname: a\nb: 1\n---\n# Hi"), { settings: "name: a\nb: 1", body: "# Hi" });
+  for (const text of ["# Hi\n---\na: b\n---", "---\nJust text\n---\nmore", "---\n", ""]) {
+    assert.deepEqual(frontMatter(text), { settings: "", body: text });
+  }
 });
 
 /** As defined by WCAG: 1 is invisible, 4.5 is comfortable for normal text. */
