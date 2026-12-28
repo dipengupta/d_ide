@@ -32,12 +32,12 @@ All six steps and the Markdown preview are done on both branches, and both have 
 
 **Only on `main`, not yet on `macos`:**
 
-- **Pairs in the scratch pad** (`src/pairs.ts`). Brackets, quotes and backticks close themselves, typing the closing one moves past it, Backspace removes an empty pair, a selection is wrapped, and Enter between brackets opens an indented line. Apostrophes in words stay single. The owner asked for it in the pad; the file editor does not have it.
 - Dropdowns and Markdown checkboxes are drawn by the app, because GTK's own looked out of place.
 - The Linux installer.
 
 **Extras done:**
 
+- **Pairs in the scratch pad** (`src/pairs.ts`). Brackets, quotes and backticks close themselves, typing the closing one moves past it, Backspace removes an empty pair, a selection is wrapped, and Enter between brackets opens an indented line. Apostrophes in words stay single. The owner wants this in the pad only, not in the file editor.
 - **Markdown preview.** The "Preview" button beside the file tabs, or Shift+Cmd+V, shows a Markdown file formatted, in place of its text. The choice stays on for the next Markdown files and follows changes made by agents. Decisions:
   - Files may contain HTML, so the result is cleaned with DOMPurify: no scripts, styles or forms.
   - Pictures from the web are not loaded and show as a link or their description. Loading them would tell their server that the file was opened, and could leak text an agent was tricked into writing into the address.
