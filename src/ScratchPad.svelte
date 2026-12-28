@@ -28,7 +28,7 @@
   .all { height: 100%; display: flex; flex-direction: column; }
   .bar { flex: none; display: flex; align-items: center; gap: 6px; height: 31px; padding: 0 4px 0 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
   strong { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  select { min-width: 0; max-width: 130px; padding: 1px 4px; }
+  select { min-width: 0; max-width: 130px; padding: 1px 22px 1px 8px; }
   .bar button { flex: none; padding: 1px 8px; }
   .bar .close { border: 0; background: none; color: var(--muted); }
   .close:hover { color: var(--text); }

@@ -1,3 +1,6 @@
+import { deleteBracketPair, insertBracket } from "@codemirror/autocomplete";
+import { markdown } from "@codemirror/lang-markdown";
+import { EditorState, type StateCommand } from "@codemirror/state";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GitIndex, type Kind } from "./git.ts";
@@ -5,6 +8,7 @@ import { around, draw, shared, type Part } from "./graph.ts";
 import { shortcut } from "./keys.ts";
 import { addBeside, arrange, neighbour, panesOf, withShare, without, type Layout } from "./layout.ts";
 import { frontMatter, headingNames, target } from "./markdown.ts";
+import { openBrackets, pairs } from "./pairs.ts";
 import { summary } from "./status.ts";
 import { terminalColours, THEMES, variables } from "./themes.ts";
 import { difference, indentation } from "./text.ts";
@@ -227,4 +231,55 @@ test("every theme can be read", () => {
     }
   }
   assert.deepEqual(weak, []);
+});
+
+/** In `marked` and the result, `|` is the cursor and `<x>` a selection. */
+function edit(marked: string, act: (state: EditorState) => EditorState): string {
+  const from = marked.search(/[|<]/);
+  const doc = marked.replace(/[|<>]/g, "");
+  const head = marked.includes(">") ? marked.indexOf(">") - 1 : from;
+  const next = act(EditorState.create({ doc, selection: { anchor: from, head }, extensions: [pairs, markdown()] }));
+  const { from: start, to: end } = next.selection.main;
+  const text = next.doc.toString();
+  return start === end ? `${text.slice(0, start)}|${text.slice(start)}` : `${text.slice(0, start)}<${text.slice(start, end)}>${text.slice(end)}`;
+}
+
+/** What the editor does for a typed character: the pair handler, or a plain insert. */
+const typed = (keys: string) => (state: EditorState) =>
+  [...keys].reduce((s, key) => (insertBracket(s, key) ?? s.update(s.replaceSelection(key))).state, state);
+
+const pressed = (command: StateCommand) => (state: EditorState) => {
+  command({ state, dispatch: (tr) => (state = tr.state) });
+  return state;
+};
+
+test("brackets and quotes close themselves", () => {
+  assert.equal(edit("|", typed("{")), "{|}");
+  assert.equal(edit("|", typed("([")), "([|])");
+  assert.equal(edit("say |", typed('"')), 'say "|"');
+  assert.equal(edit("run |", typed("`")), "run `|`");
+  assert.equal(edit("say |", typed('"hi"')), 'say "hi"|');
+  assert.equal(edit("|", typed("f(x)")), "f(x)|");
+  assert.equal(edit("|", typed("```")), "```|```");
+});
+
+test("a selection is wrapped", () => {
+  assert.equal(edit("a <word> b", typed("{")), "a {<word>} b");
+  assert.equal(edit("a <word> b", typed('"')), 'a "<word>" b');
+});
+
+test("apostrophes and text ahead stay as typed", () => {
+  assert.equal(edit("|", typed("don't, it's the users' file")), "don't, it's the users' file|");
+  assert.equal(edit("|word", typed("(")), "(|word");
+});
+
+test("Backspace removes an empty pair", () => {
+  assert.equal(edit("a {|}", pressed(deleteBracketPair)), "a |");
+  assert.equal(edit('a "|"', pressed(deleteBracketPair)), "a |");
+});
+
+test("Enter between brackets opens an indented line", () => {
+  assert.equal(edit("tasks {|}", pressed(openBrackets)), "tasks {\n  |\n}");
+  assert.equal(edit("  - list [|]", pressed(openBrackets)), "  - list [\n    |\n  ]");
+  assert.equal(edit("no | brackets", pressed(openBrackets)), "no | brackets");
 });

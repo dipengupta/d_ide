@@ -96,7 +96,15 @@
     li > :is(ul, ol) { margin-bottom: 0; }
     li + li, li > p { margin-top: 0.25em; }
     li:has(> input, > p > input) { list-style: none; }
-    li > input, li > p > input { margin: 0 0.4em 0 -1.5em; padding: 0; vertical-align: middle; opacity: 1; accent-color: var(--accent); }
+    li > input, li > p > input {
+      appearance: none; -webkit-appearance: none; display: inline-grid; place-items: center; width: 1em; height: 1em;
+      margin: 0 0.5em 0 -1.5em; padding: 0; vertical-align: -0.12em; border: 1px solid var(--muted); border-radius: 3px;
+    }
+    li > input:checked, li > p > input:checked { background: var(--accent); border-color: var(--accent); }
+    li > input:checked::before, li > p > input:checked::before {
+      content: ""; width: 0.28em; height: 0.55em; margin-top: -0.12em; transform: rotate(45deg);
+      border: solid var(--on-accent); border-width: 0 0.14em 0.14em 0;
+    }
     a[href] { color: var(--accent); text-decoration: none; }
     a[href]:hover { text-decoration: underline; }
     code, kbd, samp { font-family: var(--mono); font-size: 0.88em; }

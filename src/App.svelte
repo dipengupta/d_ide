@@ -261,7 +261,7 @@
   .branch { margin-left: 6px; font-family: var(--mono); font-size: 12px; }
   .count { color: var(--muted); }
   .space { flex: 1; }
-  header select { padding: 3px 4px; color: var(--muted); border-color: transparent; background: none; }
+  header select { padding-left: 6px; color: var(--muted); border-color: transparent; background-color: transparent; }
   .toggle[aria-pressed="true"] { background: var(--selection); }
   .body { flex: 1; min-height: 0; display: flex; }
   nav { flex: none; background: var(--bar); }

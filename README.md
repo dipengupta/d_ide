@@ -8,6 +8,10 @@ Build the installer with `npm run tauri build` (see below), open the `.dmg` in `
 
 It is not signed with an Apple developer account. On the Mac that built it, it opens normally. Another Mac refuses it the first time: allow it under System Settings > Privacy & Security > Open Anyway.
 
+## Install on Linux
+
+After the set-up below, run `npm run install:linux`. It builds d_ide and installs it for the current user, without sudo: `~/.local/bin/d_ide`, an entry in the applications menu and a shortcut on the desktop. Run it again to update.
+
 ## Set up for development
 
 Needs Node 22.18+, [Rust](https://rustup.rs) and the system tools for your platform:
@@ -47,7 +51,7 @@ Pass a folder to open it: `target/release/d_ide ~/code/project`. Set `D_IDE_BENC
 
 The "Docker" button shows the services of a compose file, how they connect and whether they run. It needs the `docker` command and never changes anything.
 
-In the scratch pad (all but the first also work in the file editor):
+In the scratch pad, brackets and quotes close themselves, and Enter between brackets opens an indented line. These shortcuts work there too, and all but the first also in the file editor:
 
 | | macOS | Linux |
 |---|---|---|

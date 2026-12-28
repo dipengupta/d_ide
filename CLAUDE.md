@@ -8,7 +8,7 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 
 - Work through the plan one step at a time. After each step, show the result and wait for a go-ahead before the next.
 - Commit after each step. Push only when asked.
-- Light editing only: no autocomplete, language servers, debugging or refactoring. Extras wait until after step 6.
+- Light editing only: no code completion, language servers, debugging or refactoring. Closing brackets and quotes in the scratch pad is wanted.
 - This repository is public. Keep private project names, personal paths and work email addresses out of it. Check `git config user.email` before the first commit on a new machine; use the GitHub noreply address already in the history.
 - Two branches: `main` is the Linux version and `macos` is the Mac version, where Mac development happens. Do not merge one into the other unless asked. Still put system differences behind `cfg!(target_os = "macos")` in Rust or `isMac` in TypeScript, so that changes can move between the branches.
 
@@ -17,6 +17,7 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
     npm run app                          # run in development
     npm run tauri build -- --no-bundle   # optimised build: target/release/d_ide
     npm run tauri build                  # installers: target/release/bundle
+    npm run install:linux                # build, install for this user, desktop shortcut
     cargo test                           # backend tests
     npm test                             # interface logic tests (Node 22.18+)
     npm run check                        # type checks; keep at 0 warnings
@@ -28,7 +29,7 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 
 - `crates/core`: everything that does not need a window, with its tests. `pty.rs` terminals, `git.rs` status, `files.rs` listing/reading/saving, `watch.rs` file watching, `projects.rs` recent projects, `pads.rs` where scratch pads are kept, `docker.rs` compose files and containers.
 - `src-tauri`: thin commands over the core crate, plus `quit.rs` and `menu.rs` for macOS. New permissions go in `capabilities/default.json`.
-- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `Reader.svelte` a Markdown file shown formatted (`page.ts` makes the page and is loaded when first needed, `markdown.ts` has the plain logic), `terminal.ts` one xterm.js terminal, `sessions.svelte.ts` the tabs, splits and agents (shown by `TerminalPanel.svelte`), `pad.ts` the scratch pad (a `Files` with `autosave`, shown by `ScratchPad.svelte`), `themes.ts` all colours, `theme.svelte.ts` which theme is used, `docker.svelte.ts` the Docker map's data (shown by `DockerMap.svelte`), `graph.ts` where its boxes go, `status.ts` container states, `layout.ts` how a tab is split, `keys.ts` shortcuts, `question.svelte.ts` in-app questions (shown by `Dialog.svelte`), `git.ts` and `text.ts` plain logic (tested in `logic.test.ts`, with `layout.ts`, `keys.ts`, `graph.ts`, `status.ts`, `markdown.ts` and `themes.ts`), `bench.ts` measurements.
+- `src`: the interface. `App.svelte` layout, `project.svelte.ts` tree and git state, `files.svelte.ts` open files and the editor, `Reader.svelte` a Markdown file shown formatted (`page.ts` makes the page and is loaded when first needed, `markdown.ts` has the plain logic), `terminal.ts` one xterm.js terminal, `sessions.svelte.ts` the tabs, splits and agents (shown by `TerminalPanel.svelte`), `pad.ts` the scratch pad (a `Files` with `autosave`, shown by `ScratchPad.svelte`), `pairs.ts` its closing brackets and quotes, `themes.ts` all colours, `theme.svelte.ts` which theme is used, `docker.svelte.ts` the Docker map's data (shown by `DockerMap.svelte`), `graph.ts` where its boxes go, `status.ts` container states, `layout.ts` how a tab is split, `keys.ts` shortcuts, `question.svelte.ts` in-app questions (shown by `Dialog.svelte`), `git.ts` and `text.ts` plain logic (tested in `logic.test.ts`, with `layout.ts`, `keys.ts`, `graph.ts`, `status.ts`, `markdown.ts` and `themes.ts`), `bench.ts` measurements.
 
 ## Things that are easy to break
 
@@ -51,4 +52,4 @@ A light, agent-first IDE for Linux and macOS: Tauri 2 (Rust) with Svelte 5, Code
 
 ## Checking the interface
 
-There is no end-to-end suite in the repository. All steps were checked by temporarily importing a driver script from `src/main.ts` that clicked through the real app on a throwaway repository, then removing it. On Linux it ran in a private display: `dbus-run-session kwin_wayland --virtual --no-lockscreen --exit-with-session <script>`. A locked or hidden window does not draw, which makes terminal tests stall. Point `XDG_CONFIG_HOME` elsewhere on Linux to keep test projects out of the recent list. On macOS, test in a copy of the project with another `identifier` in `tauri.conf.json`, or the test shares settings with the real app. Do not rebuild the app bundle while the owner is using it.
+There is no end-to-end suite in the repository. All steps were checked by temporarily importing a driver script from `src/main.ts` that clicked through the real app on a throwaway repository, then removing it. On Linux it ran in a private display: `dbus-run-session kwin_wayland --virtual --no-lockscreen --exit-with-session <script>`, one at a time, because two at once stall for 25 seconds. Send shortcuts as real key events (`gtk_main_do_event`), not as events made in the page. Keep the driver in a copy of the source. A locked or hidden window does not draw, which makes terminal tests stall. Point `XDG_CONFIG_HOME` elsewhere on Linux to keep test projects out of the recent list. On macOS, test in a copy of the project with another `identifier` in `tauri.conf.json`, or the test shares settings with the real app. Do not rebuild the app bundle while the owner is using it.

@@ -135,7 +135,7 @@
   section { outline: none; height: 100%; display: flex; flex-direction: column; background: var(--bg); }
   .bar { flex: none; display: flex; align-items: center; gap: 10px; height: 31px; padding: 0 4px 0 12px; background: var(--bar); border-bottom: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
   .bar strong { color: var(--text); font-weight: 500; }
-  .bar select { min-width: 0; max-width: 320px; padding: 1px 4px; }
+  .bar select { min-width: 0; max-width: 320px; padding: 1px 22px 1px 8px; }
   .with { overflow: hidden; text-overflow: ellipsis; }
   .state { margin-left: auto; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
   .close { flex: none; padding: 1px 8px; border: 0; background: none; color: var(--muted); }

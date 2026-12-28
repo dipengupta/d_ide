@@ -9,9 +9,11 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "node --test \"src/**/*.test.ts\"",
     "tauri": "tauri",
-    "app": "tauri dev"
+    "app": "tauri dev",
+    "install:linux": "tauri build --no-bundle && sh scripts/install-linux.sh"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/language": "^6.13.1",
     "@codemirror/language-data": "^6.5.2",
@@ -32,6 +34,7 @@
     "marked": "^18.4.4"
   },
   "devDependencies": {
+    "@codemirror/lang-markdown": "^6.5.3",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tauri-apps/cli": "^2.13.1",
     "svelte": "^5.63.0",
