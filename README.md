@@ -47,7 +47,7 @@ Pass a folder to open it: `target/release/d_ide ~/code/project`. Set `D_IDE_BENC
 
 The "Docker" button shows the services of a compose file, how they connect and whether they run. It needs the `docker` command and never changes anything.
 
-In the scratch pad (all but the first also work in the file editor):
+In the scratch pad, brackets and quotes close themselves, and Enter between brackets opens an indented line. These shortcuts work there too, and all but the first also in the file editor:
 
 | | macOS | Linux |
 |---|---|---|

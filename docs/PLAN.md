@@ -4,7 +4,7 @@ The aim: pick a project, see its files, git state and Docker setup, write a prom
 
 ## Status
 
-All six steps are done on the `macos` branch. `main`, the Linux version, has steps 1 and 2. **Next: choose from the extras below, or bring steps 3 to 6 to Linux.**
+All six steps are done on both branches. `main`, the Linux version, was brought up to date from this one and also has a Linux installer. **Next: choose from the extras below.**
 
 1. **Terminal test: done.** The question was whether terminals would lag in Linux's webview. They don't: 6 ms from key to screen, 9.5 MB of output in 0.5 s. We stay with Tauri. Electron was the fallback.
 2. **Projects and tree: done.** Picker with recents, live tree with git colours, tabs with light editing, and questions before anything unsaved is lost.
@@ -31,8 +31,9 @@ All six steps are done on the `macos` branch. `main`, the Linux version, has ste
    - The macOS `.dmg` is for Apple silicon and is not signed with an Apple developer account, so another Mac refuses it until it is allowed in System Settings.
    - Not tried yet: the Linux `.deb` and AppImage, which are configured but were never built.
 
-**Extras done on the `macos` branch:**
+**Extras done:**
 
+- **Pairs in the scratch pad** (`src/pairs.ts`). Brackets, quotes and backticks close themselves, typing the closing one moves past it, Backspace removes an empty pair, a selection is wrapped, and Enter between brackets opens an indented line. Apostrophes in words stay single. The owner wants this in the pad only, not in the file editor.
 - **Markdown preview.** The "Preview" button beside the file tabs, or Shift+Cmd+V, shows a Markdown file formatted, in place of its text. The choice stays on for the next Markdown files and follows changes made by agents. Decisions:
   - Files may contain HTML, so the result is cleaned with DOMPurify: no scripts, styles or forms.
   - Pictures from the web are not loaded and show as a link or their description. Loading them would tell their server that the file was opened, and could leak text an agent was tricked into writing into the address.
